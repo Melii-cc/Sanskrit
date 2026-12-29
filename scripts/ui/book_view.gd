@@ -23,6 +23,8 @@ var _title := ""
 var _texts: Array[String] = []
 var _faces: Array[PackedVector2Array] = []  ## The inked dots of each page, from its top left corner.
 var _cover := PackedVector2Array()
+var _plain_faces: Array[Array] = []  ## The same as lines with their places, for the plain font. Then there are no dots.
+var _plain_cover := []
 var _spread := 0  ## Counts pairs of pages.
 var _rise := 0.0  ## Seconds, like _opened.
 var _opened := 0.0
@@ -33,6 +35,7 @@ var _way := 1  ## 1 turns forwards, -1 back.
 func _ready() -> void:
 	visible = false
 	resized.connect(_write)
+	Settings.changed.connect(_write)
 
 
 func open(title: String, texts: Array[String]) -> void:
@@ -106,28 +109,42 @@ func _write() -> void:
 	var width := page.x - PADDING * 2.0
 	var lines_per_page := floori((page.y - PADDING * 2.0 - 6.0) / LINE_HEIGHT)
 	_faces.clear()
-	_faces.append(_centered(_title, page, page.y * 0.4))
-	_cover = _centered(_title, page, page.y * 0.32)
+	_plain_faces.clear()
+	_add_face(_centered(_title, page, page.y * 0.4))
+	_plain_cover = _centered(_title, page, page.y * 0.32)
+	_cover = _dots(_plain_cover)
 	for text in _texts:
 		var lines := DialogBox.wrap_text(text, width)
 		for i in range(0, lines.size(), lines_per_page):
-			var dots := PackedVector2Array()
+			var written := []
 			for row in mini(lines_per_page, lines.size() - i):
-				dots.append_array(PixelText.dots_of(lines[i + row], Vector2(PADDING, PADDING + row * LINE_HEIGHT)))
+				written.append([lines[i + row], Vector2(PADDING, PADDING + row * LINE_HEIGHT)])
 			var number := str(_faces.size())
-			dots.append_array(PixelText.dots_of(number,
-					Vector2(floorf((page.x - PixelText.line_width(number)) * 0.5), page.y - 8.0)))
-			_faces.append(dots)
+			written.append([number, Vector2(floorf((page.x - PixelText.line_width(number)) * 0.5), page.y - 8.0)])
+			_add_face(written)
 	_spread = clampi(_spread, 0, spreads() - 1)
 
 
-func _centered(text: String, page: Vector2, top: float) -> PackedVector2Array:
+func _add_face(written: Array) -> void:
+	_plain_faces.append(written)
+	_faces.append(_dots(written))
+
+
+static func _dots(written: Array) -> PackedVector2Array:
 	var dots := PackedVector2Array()
+	if not Settings.plain_font:
+		for line: Array in written:
+			dots.append_array(PixelText.dots_of(line[0], line[1]))
+	return dots
+
+
+func _centered(text: String, page: Vector2, top: float) -> Array:
+	var written := []
 	var lines := DialogBox.wrap_text(text, page.x - PADDING * 2.0)
 	for i in lines.size():
 		var left := floorf((page.x - PixelText.line_width(lines[i])) * 0.5)
-		dots.append_array(PixelText.dots_of(lines[i], Vector2(left, floorf(top) + i * LINE_HEIGHT)))
-	return dots
+		written.append([lines[i], Vector2(left, floorf(top) + i * LINE_HEIGHT)])
+	return written
 
 
 # --- Drawing -----------------------------------------------------------------
@@ -180,6 +197,9 @@ func _draw_page(face: int, corner: Vector2, page: Vector2, side: float) -> void:
 	if face >= 0 and face < _faces.size():
 		for dot in _faces[face]:
 			draw_rect(Rect2(corner + dot, Vector2.ONE), INK)
+		if Settings.plain_font:
+			for line: Array in _plain_faces[face]:
+				PixelText.ink_plain(self, line[0], corner + line[1], 1.0, INK)
 
 
 ## Where a point of a turning page is on the screen. It lies on the right at an angle of 0 and
@@ -221,3 +241,23 @@ func _draw_leaf(spine: Vector2, page: Vector2, angle: float, is_cover: bool, fro
 			var point := Vector2(page.x - 1.0 - dot.x, dot.y) if is_back else dot
 			if (_angle_at(angle, point.x / page.x, is_cover) > PI * 0.5) == is_back:
 				draw_rect(Rect2(_bent(spine, page, angle, point, is_cover).round(), Vector2.ONE), ink)
+		if Settings.plain_font:
+			var written: Array = _plain_cover if is_cover and not is_back else \
+					(_plain_faces[face] if face < _plain_faces.size() else [])
+			for line: Array in written:
+				_bend_line(line, spine, page, angle, is_cover, is_back, ink)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Writes a plain line onto a turning page, with every letter as slanted as the paper below it.
+func _bend_line(line: Array, spine: Vector2, page: Vector2, angle: float, is_cover: bool, is_back: bool, ink: Color) -> void:
+	var words: String = line[0]
+	var at: Vector2 = line[1]
+	for letter in words:
+		var point := Vector2(page.x - at.x if is_back else at.x, at.y)
+		var here := _angle_at(angle, point.x / page.x, is_cover)
+		if (here > PI * 0.5) == is_back:
+			var along := Vector2(cos(here), -sin(here) * LIFT) * (-1.0 if is_back else 1.0)
+			draw_set_transform_matrix(Transform2D(along, Vector2.DOWN, _bent(spine, page, angle, point, is_cover)))
+			PixelText.ink_plain(self, letter, Vector2.ZERO, 1.0, ink)
+		at.x += PixelText.line_width(letter)

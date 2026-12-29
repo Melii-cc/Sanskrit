@@ -140,7 +140,7 @@ func _inject() -> void:
 	var flinch := smoothstep(STICK - 0.02, STICK + 0.03, _time) * (1.0 - smoothstep(STICK + 0.05, STICK + 0.4, _time))
 	_arm.position.y -= flinch * 0.018
 	_arm.rotation.z -= flinch * 0.05
-	_sound_at([STICK], &"inject", 0.028)
+	_sound_at([STICK], &"inject", 0.045)
 	if _played == 1 and _time > PUSH_END + 0.3:
 		_played += 1
 		Sounds.play(&"ouch", global_position, 0.01)

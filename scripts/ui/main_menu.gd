@@ -43,6 +43,7 @@ func _ready() -> void:
 	_settings.closed.connect(_leave_settings)
 	_credits.finished.connect(_leave_credits)
 	get_viewport().size_changed.connect(_fit)
+	Settings.changed.connect(_fit)
 	_pointer.draw.connect(func() -> void:
 		_pointer.draw_set_transform(Vector2.ZERO, 0.0, _picture.scale)
 		InventoryMenu.draw_cursor(_pointer, (get_local_mouse_position() / _picture.scale).floor()))
@@ -56,8 +57,9 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	_screen.size = (Vector2(get_window().size) / DOT).ceil()
-	_picture.size = Vector2(_screen.size)
+	PixelText.fit_screen(_screen, _picture, (Vector2(get_window().size) / DOT).ceil())
+	for label: Label in [$Corner/Title, $Credits/Styles/Title]:
+		PixelText.dress(label.label_settings)
 	_picture.scale = Vector2.ONE * DOT / get_viewport().get_final_transform().get_scale()
 
 

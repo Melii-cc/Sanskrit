@@ -62,7 +62,7 @@ func start() -> void:
 		var rows: String = PixelText.GLYPHS.get(TITLE[letter], "00000")
 		for column in 3:
 			# Blood only runs from where a letter touches the bottom.
-			if rows[4].to_int() & (4 >> column) and randf() < 0.6 and not Settings.hide_blood:
+			if rows[4].to_int() & (4 >> column) and randf() < 0.6 and not Settings.hide_blood and not Settings.plain_font:
 				_drips.append(Vector3(letter * 4 + column + randi_range(0, 3) * 0.25,
 						randf_range(2.0, 8.0), randf_range(0.0, 1.5)))
 	for i in SPLINTERS:
@@ -83,7 +83,7 @@ func _draw() -> void:
 	if by_monster:
 		_draw_monster(middle)
 	_draw_splinters()
-	var left := middle.x - (TITLE.length() * 4.0 - 1.0) * TITLE_PIXEL * 0.5
+	var left := middle.x - (_letter_place(TITLE.length()) - 1.0) * TITLE_PIXEL * 0.5
 	_draw_title(Vector2(left, middle.y - 18.0))
 	if _time > LINE_START:
 		# Typed out like everything else that is said in the game.
@@ -143,6 +143,15 @@ func _draw_splinters() -> void:
 				Color(GLASS, 0.18 + 0.7 * glint))
 
 
+## Where a letter of the title starts, in its own dots.
+func _letter_place(index: int) -> float:
+	if not Settings.plain_font:
+		return index * 4.0
+	# Measured at its real size, because small letters are rounded.
+	return PixelText.plain(false).get_string_size(TITLE.left(index), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			roundi(PixelText.PLAIN_SIZE * TITLE_PIXEL)).x / TITLE_PIXEL + index * 0.15
+
+
 func _draw_title(corner: Vector2) -> void:
 	for i in TITLE.length():
 		var since := _time - TITLE_START - i * LETTER_TIME
@@ -150,9 +159,9 @@ func _draw_title(corner: Vector2) -> void:
 			break
 		var fall := roundf((1.0 - clampf(since / SLAM_TIME, 0.0, 1.0)) * -9.0)
 		# Now and then a letter twitches.
-		var twitch := 1.0 if sin(floorf(_time * FRAMES_PER_SECOND) * 12.9 + i * 78.2) > 0.985 else 0.0
+		var twitch := 1.0 if not Settings.plain_font and sin(floorf(_time * FRAMES_PER_SECOND) * 12.9 + i * 78.2) > 0.985 else 0.0
 		PixelText.draw_glyph(self, TITLE[i],
-				corner + Vector2(i * 4.0 * TITLE_PIXEL + twitch, fall), TITLE_PIXEL, _title)
+				corner + Vector2(_letter_place(i) * TITLE_PIXEL + twitch, fall), TITLE_PIXEL, _title)
 	var landed := TITLE_START + TITLE.length() * LETTER_TIME
 	for drip in _drips:
 		var length := drip.y * (1.0 - exp(-maxf(_time - landed - drip.z, 0.0) * 0.8))
@@ -166,4 +175,4 @@ func _draw_button() -> void:
 	var rect := button_rect()
 	draw_rect(rect, INK)
 	draw_rect(rect.grow(-1.0), HOVER if hovered else Color(0.02, 0.005, 0.005))
-	PixelText.draw_line_at(self, "RESPAWN", rect.position + Vector2(8, 4), Color.WHITE if hovered else INK)
+	PixelText.draw_line_at(self, "RESPAWN", rect.position + Vector2(floorf((rect.size.x - PixelText.line_width("RESPAWN") + 1.0) * 0.5), 4), Color.WHITE if hovered else INK)

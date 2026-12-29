@@ -371,7 +371,6 @@ inventory={
 "script": null
 )]
 }
-
 map={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,
@@ -413,11 +412,10 @@ common/physics_ticks_per_second=120
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+lights_and_shadows/multi_bounce_occlusion/enabled=true
 lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=3
 lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=3
-lights_and_shadows/positional_shadow/atlas_quadrant_2_subdiv=3
 lights_and_shadows/positional_shadow/atlas_quadrant_3_subdiv=3
-lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [shader_globals]
 

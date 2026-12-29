@@ -8,7 +8,7 @@ enum Vision { NORMAL, PROTANOPIA, DEUTERANOPIA, TRITANOPIA, ACHROMATOPSIA }
 
 const FILE := "user://settings.cfg"
 const SECTION := "settings"
-const NAMES: Array[StringName] = [&"fullscreen", &"hide_blood", &"shadows", &"pixel_filter", &"pixel_strength", &"vision",
+const NAMES: Array[StringName] = [&"fullscreen", &"hide_blood", &"shadows", &"pixel_filter", &"pixel_strength", &"vision", &"plain_font",
 		&"volume", &"music", &"ambience", &"effects", &"microphone", &"speakers"]
 const PIXEL_SIZES: Array[float] = [1.0, 2.0, 3.0, 13.0]  ## By strength, see ps2_filter.gdshader.
 const LEVELS: Array[int] = [40, 24, 16, 7]
@@ -23,6 +23,7 @@ var shadows := true
 var pixel_filter := true
 var pixel_strength := Strength.NORMAL
 var vision := Vision.NORMAL
+var plain_font := false  ## Plain letters instead of pixelated ones, which are easier to read with dyslexia.
 ## Volumes run from 0 to 1.
 var volume := 1.0
 var music := 1.0

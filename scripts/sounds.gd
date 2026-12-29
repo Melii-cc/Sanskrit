@@ -17,6 +17,9 @@ const WIND_DB := -15.0
 const MIX_SPEED := 1.6  ## How fast the ambience follows the player through a door.
 const WANDER_DB := 1.5  ## Takes of the same sound differ this much in volume.
 const SILENT_DB := -60.0
+## A sound never gets louder than from one metre away. Without this, whatever is played right at the
+## player's ear comes out at full volume, however quiet it is meant to be.
+const NEAR_DB := 14.0
 
 ## While noise_made is emitted: how many tiles the enemy hears it from, or 0 to go by its loudness.
 var heard_from := 0
@@ -120,6 +123,7 @@ func play(sound: StringName, at: Vector3, loudness: float, by_player := true, ti
 	player.volume_db = volume_of(loudness) + randf_range(-WANDER_DB, WANDER_DB)
 	player.pitch_scale = randf_range(0.93, 1.07)
 	player.unit_size = 5.0
+	player.max_db = minf(player.volume_db + NEAR_DB, 3.0)
 	player.bus = &"SFX"
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(player)

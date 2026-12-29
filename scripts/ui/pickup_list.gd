@@ -73,7 +73,7 @@ func _draw() -> void:
 		var entry := _entries[-1 - i]
 		# Slides in from the side and out again.
 		var tucked := 1.0 - clampf(minf(entry.age, entry.life - entry.age) / SLIDE_TIME, 0.0, 1.0)
-		var bob := roundf(sin(time * 4.0 + i) * 0.7)
+		var bob := 0.0 if Settings.plain_font else roundf(sin(time * 4.0 + i) * 0.7)
 		var y := size.y - lift - (i + 1) * LINE_HEIGHT + bob
 		if entry.coins > 0:
 			var text := "+%d" % entry.coins

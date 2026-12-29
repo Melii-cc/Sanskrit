@@ -57,6 +57,7 @@ func _ready() -> void:
 	_respawn.mouse_entered.connect(func() -> void: _death.hovered = true)
 	_respawn.mouse_exited.connect(func() -> void: _death.hovered = false)
 	get_viewport().size_changed.connect(_fit)
+	Settings.changed.connect(_fit)
 	_fit()
 
 
@@ -107,13 +108,14 @@ func pause(paused: bool) -> void:
 
 
 func _fit() -> void:
-	_screen.size = (Vector2(get_window().size) / DOT).ceil()
+	var dots := Vector2i((Vector2(get_window().size) / DOT).ceil())
+	PixelText.fit_screen(_screen, _picture, dots)
 	# The window stretches the interface, but the big pixels must match those of the world.
 	var unit := Vector2.ONE * DOT / get_viewport().get_final_transform().get_scale()
-	_shards.size = _screen.size
-	_view.size = _screen.size
+	_shards.size = dots
+	_view.size = dots
 	for picture: TextureRect in [_picture, _shard_picture]:
-		picture.size = Vector2(_screen.size)
+		picture.size = Vector2(dots)
 		picture.scale = unit
 	_respawn.position = _death.button_rect().position * unit
 	_respawn.size = _death.button_rect().size * unit

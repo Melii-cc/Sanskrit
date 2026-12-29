@@ -52,8 +52,8 @@ func _draw() -> void:
 	var at := Vector2(floorf((area.x - PixelText.line_width(_words)) * 0.5), floorf(area.y * 0.5) - 6.0)
 	var time := floorf(_time * FRAMES_PER_SECOND) / FRAMES_PER_SECOND
 	for i in mini(_words.length(), floori(_time / LETTER_TIME)):
-		var bob := roundf(sin(time * 3.0 + i * 0.8) * 0.7)
-		PixelText.draw_glyph(self, _words[i].to_upper(), at + Vector2(0.0, bob), 1.0, Palette.highlight)
+		var bob := 0.0 if Settings.plain_font else roundf(sin(time * 3.0 + i * 0.8) * 0.7)
+		PixelText.draw_glyph(self, _words[i], at + Vector2(0.0, bob), 1.0, Palette.highlight)
 		at.x += PixelText.line_width(_words[i])
 	if _is_complete():
 		var tip := Vector2(floorf(area.x * 0.5) - 2.0, floorf(area.y * 0.5) + 8.0 + roundf(sin(_time * 7.0)))

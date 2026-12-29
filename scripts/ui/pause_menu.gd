@@ -31,7 +31,7 @@ const SETTINGS_WIDTH := 180.0
 const MARGIN := 4.0
 const FOOT := 13.0  ## Room for the hints at the bottom.
 const TAB_HEIGHT := 12.0
-const ROW := 11.0
+const ROW := 10.0
 const CHOICE_ROW := 9.0
 const DEVICE_WIDTH := 116.0  ## Names of sound devices are long,
 const DEVICE_LIST_WIDTH := 172.0  ## and even longer in full.
@@ -57,7 +57,8 @@ var _tabs: Array = [
 		Row.new("Pixel filter", Kind.SWITCH, &"pixel_filter"),
 		Row.new("Pixel filter strength", Kind.CHOICE, &"pixel_strength", ["Very low", "Low", "Normal", "High"] as Array[String]),
 		Row.new("Colorblindness", Kind.DROPDOWN, &"vision",
-				["Off", "Protanopia", "Deuteranopia", "Tritanopia", "Achromatopsia"] as Array[String])],
+				["Off", "Protanopia", "Deuteranopia", "Tritanopia", "Achromatopsia"] as Array[String]),
+		Row.new("Dyslexia friendly font", Kind.SWITCH, &"plain_font")],
 	[Row.new("General volume", Kind.SLIDER, &"volume"), Row.new("Music", Kind.SLIDER, &"music"),
 		Row.new("Ambience", Kind.SLIDER, &"ambience"), Row.new("Sound effects", Kind.SLIDER, &"effects"),
 		Row.new("Microphone", Kind.DEVICE, &"microphone"), Row.new("Output", Kind.DEVICE, &"speakers")],

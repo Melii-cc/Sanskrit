@@ -4,6 +4,8 @@ extends Control
 
 signal closed
 
+const PLAIN := "_plain"  ## Ends the name of the same picture with plain letters, if there is one.
+
 const UNFOLD_TIME := 0.45
 const FOLDS := 6
 const MARGIN := Vector2(10, 9)
@@ -24,6 +26,9 @@ func _ready() -> void:
 
 
 func open(picture: Texture2D) -> void:
+	var other := "%s%s.%s" % [picture.resource_path.get_basename(), PLAIN, picture.resource_path.get_extension()]
+	if Settings.plain_font and ResourceLoader.exists(other):
+		picture = load(other)
 	_picture = picture
 	_unfolded = 0.0
 	_goal_zoom = 1.0

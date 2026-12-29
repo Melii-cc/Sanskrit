@@ -65,6 +65,7 @@ The texts of bandages, syringes, wrench and knife are in the folder `items`.
 | Furniture | `scenes/world/furniture` |
 | Wall colours and wallpapers | `shaders/rooms.gdshader`, by the position of each room |
 | Closets | `scenes/world/furniture/wardrobe.tscn`. Items go on its shelf, 0.94 m above its base. They can only be taken while it is open |
+| Letters | `scripts/ui/pixel_text.gd` writes everything in the game, pixelated or as plain sans-serif (setting `plain_font`). A picture with letters can have a second version whose name ends in `_plain`, such as `map_house_plain.png` |
 | Fog | The Environment node, for outside. `CLEARER` and `DARKER` in `scripts/player/surroundings.gd` change it inside |
 | Grass, bushes, small trees | The Undergrowth node. `keep_free` lists the places where nothing grows |
 | Wood around the map | The Forest node. The invisible wall is the node Edge, on layer 7, which only stops the player |
