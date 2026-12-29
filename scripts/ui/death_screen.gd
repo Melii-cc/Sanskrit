@@ -23,6 +23,8 @@ const BLOOD := Color(0.7, 0.05, 0.04)
 const GLOW := Color(0.3, 0.012, 0.01)
 const SHAPE := Color(0.018, 0.004, 0.005)  ## The monster in front of the glow.
 const EYES := Color(1.0, 0.9, 0.68)
+const SKIN := Color(0.2, 0.13, 0.12)
+const BLOCK := 5.0  ## The face stays censored here as well.
 const GLASS := Color(0.6, 0.68, 0.72)
 
 const MONSTER_LINES: Array[String] = ["It was right behind you", "It never stopped listening",
@@ -99,7 +101,7 @@ func _draw_glow(middle: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Head and shoulders behind the title, with eyes that open late, blink and wander.
+## Head and shoulders behind the title, with a restless mosaic instead of a face.
 func _draw_monster(middle: Vector2) -> void:
 	var sway := roundf(sin(_time * 0.7) * 1.4)
 	var top := middle + Vector2(sway, -47.0)
@@ -109,12 +111,22 @@ func _draw_monster(middle: Vector2) -> void:
 	draw_rect(Rect2(top + Vector2(-23, 30), Vector2(46, 3)), SHAPE)
 	if _time < 0.9:
 		return
-	var blink := fmod(_time, 3.7) < 0.12 or (_time > 0.96 and _time < 1.04)
-	var height := 1.0 if blink else 3.0
-	var look := roundf(sin(_time * 0.45) * 1.2)
-	for side: float in [-1.0, 1.0]:
-		draw_rect(Rect2(top + Vector2(side * 5.0 - 1.5 + look, 11.0 - floorf(height * 0.5)),
-				Vector2(3.0, height)), EYES)
+	var tick := floorf(_time * 11.0)
+	for y in 6:
+		for x in 5:
+			var is_corner := x in [0, 4] and y in [0, 5]
+			if is_corner and _noise(x, y, floorf(_time * 3.0)) < 0.6:
+				continue
+			var color := SKIN * lerpf(0.35, 1.1, _noise(x, y, tick))
+			# What is left of the eyes jumps between blocks.
+			if y == 2 and x in [1, 3] and _noise(x, 9, tick) > 0.12:
+				color = color.lerp(EYES, lerpf(0.35, 0.8, _noise(x, 8, tick)))
+			color.a = 1.0
+			draw_rect(Rect2(top + Vector2(-12.0 + x * BLOCK, -1.0 + y * BLOCK), Vector2(BLOCK, BLOCK)), color)
+
+
+func _noise(x: float, y: float, tick: float) -> float:
+	return fposmod(sin(x * 12.99 + y * 78.23 + tick * 37.72) * 43758.55, 1.0)
 
 
 ## Bits of the broken screen that still sink through the dark.

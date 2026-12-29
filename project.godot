@@ -371,6 +371,10 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [shader_globals]
 
+censored_head={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 filter_pixel_size={
 "type": "float",
 "value": 3.0

@@ -27,6 +27,9 @@ func _ready() -> void:
 	var map := get_navigation_map()
 	NavigationServer3D.map_set_cell_size(map, CELL)
 	NavigationServer3D.map_set_cell_height(map, CELL_HEIGHT)
+	# Updates in the background can arrive late and out of step when the computer is busy.
+	NavigationServer3D.map_set_use_async_iterations(map, false)
+	NavigationServer3D.region_set_use_async_iterations(get_rid(), false)
 	# The level's CSG shapes need a moment before they have collision.
 	for i in 3:
 		await get_tree().physics_frame
@@ -118,6 +121,15 @@ func _block(source: NavigationMeshSourceGeometryData3D, where: Transform3D, rect
 	source.add_projected_obstruction(outline, where.origin.y - 0.5, 2.5, true)
 
 
+## Whether the navigation map answers with this mesh already, and not with an older or empty one.
+func _is_in_use(mesh: NavigationMesh) -> bool:
+	var points := mesh.get_vertices()
+	for i in range(0, points.size(), maxi(points.size() / 8, 1)):
+		if nearest(points[i]).distance_to(points[i]) > CELL * 2.0:
+			return false
+	return true
+
+
 func _use(mesh: NavigationMesh) -> void:
 	if not is_inside_tree():
 		return
@@ -130,7 +142,7 @@ func _use(mesh: NavigationMesh) -> void:
 	# The new mesh only counts once the navigation map has taken it in.
 	for i in 120:
 		await get_tree().physics_frame
-		if NavigationServer3D.map_get_iteration_id(map) != before:
+		if NavigationServer3D.map_get_iteration_id(map) != before and _is_in_use(mesh):
 			break
 	await get_tree().physics_frame
 	_building = false

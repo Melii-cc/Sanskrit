@@ -38,6 +38,11 @@ const LOCKER_COOLDOWN := 3.0  ## or after dragging someone out of a locker, who 
 const LUNGE_DISTANCE := 0.9  ## He keeps coming this close while raising his arm.
 const SLOW_TIME := 3.0  ## After a hit he is slowed for this long,
 const SLOW_PACE := 0.3  ## to this share of his speed.
+const SLASH_START := 0.27  ## The arm comes down between these two moments of a strike,
+const SLASH_END := 0.38
+const RECOVER_START := 0.5  ## and then he straightens up again.
+const CENSOR_RADIUS := 0.25  ## Size of the mosaic over his head.
+const EYES := Vector3(0.0, 1.76, -0.12)  ## Where he sees from, however he bends.
 const THINK_TIME := 0.1  ## Seconds between updates of the patrol grid.
 const NO_WAY_TIME := 0.7  ## Seconds without a way to the player before he tries something else.
 const PLOYS: Array[State] = [State.CUT_OFF, State.GO_BACK, State.WAIT, State.RETREAT, State.AMBUSH]
@@ -83,6 +88,7 @@ var _seen_place := Vector3i.MAX
 var _spots: Array[int] = []
 var _hurried := false
 var _has_struck := false
+var _side := 1.0  ## Which arm he strikes with: 1 for the right, -1 for the left.
 var _slow := 0.0
 var _cooldown := 0.0
 var _think := 0.0
@@ -106,6 +112,7 @@ var _player: Player
 var _walkable: Walkable
 var _grid: PatrolGrid
 
+@onready var _model: Node3D = $Model
 @onready var _head: Node3D = $Model/Head
 @onready var _limbs: Array[Node3D] = [$Model/LegLeft, $Model/LegRight, $Model/ArmRight, $Model/ArmLeft]
 
@@ -121,6 +128,17 @@ func _ready() -> void:
 	_walkable.changed.connect(_learn_map)
 	if _walkable.is_built:
 		_learn_map()
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set(&"censored_head", Vector4.ZERO)
+
+
+func _process(_delta: float) -> void:
+	# ps2_filter.gdshader draws the mosaic there.
+	var at := _head.global_position
+	RenderingServer.global_shader_parameter_set(&"censored_head",
+			Vector4(at.x, at.y, at.z, CENSOR_RADIUS))
 
 
 func _learn_map() -> void:
@@ -206,6 +224,7 @@ func _enter(new_state: State) -> void:
 		State.STRIKE:
 			_timer = 0.0
 			_has_struck = false
+			_side = -_side
 			_go_to(clue)
 		State.AMBUSH:
 			_timer = 0.0
@@ -370,6 +389,7 @@ func _strike(delta: float) -> void:
 	_timer += delta
 	if _timer >= STRIKE_WINDUP and not _has_struck:
 		_has_struck = true
+		Sounds.play(&"whoosh", global_position, 0.8, false)
 		if sees_player and _is_within(STRIKE_REACH):
 			_cooldown = LOCKER_COOLDOWN if _player.hiding_place() else STRIKE_COOLDOWN
 			_player.be_hit()
@@ -415,7 +435,7 @@ func _watch(delta: float) -> void:
 func _can_see_player() -> bool:
 	if _player.is_out_of_sight():
 		return false
-	var eyes := _head.global_position
+	var eyes := to_global(EYES)
 	var reach := sight_range_lit if _player.equipment.gives_light() \
 			else sight_range * (crouch_factor if _player.is_crouching else 1.0)
 	var way := _player.eye_position() - eyes
@@ -437,7 +457,7 @@ func _is_clear(from: Vector3, to: Vector3) -> bool:
 
 ## How far he can see at an angle to where his head is turned, for the debug menu.
 func view_end(angle: float) -> Vector3:
-	var eyes := _head.global_position
+	var eyes := to_global(EYES)
 	var way := _flat(-_head.global_basis.z).normalized().rotated(Vector3.UP, -angle)
 	return _look_along(eyes, eyes + way * sight_range)
 
@@ -573,13 +593,39 @@ func _animate(delta: float) -> void:
 	for i in _limbs.size():
 		_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, swing if i % 2 == 0 else -swing, 0.2)
 
-	if state == State.STRIKE:
-		# Raises an arm, then brings it down.
-		_limbs[2].rotation.x = lerpf(_limbs[2].rotation.x, 0.7 if _has_struck else 2.7,
-				minf(delta * (22.0 if _has_struck else 12.0), 1.0))
+	_pose_strike(delta)
 
 	# Looks around when standing, sways a little when walking, and stares when chasing.
 	var look := sin(_time * 1.5) * (1.2 if speed < 0.1 else 0.35)
 	if state in [State.CHASE, State.STRIKE, State.WAIT, State.CHECK_LOCKER]:
 		look = 0.0
-	_head.rotation.y = lerpf(_head.rotation.y, look, minf(delta * 5.0, 1.0))
+		look = -_model.rotation.y  # The face stays on the player while the body twists.
+	_head.rotation.y = lerpf(_head.rotation.y, look, minf(delta * (25.0 if state == State.STRIKE else 5.0), 1.0))
+
+
+## Rears up with one arm far back, throws his whole body into the blow and hangs there bent over.
+func _pose_strike(delta: float) -> void:
+	var rear := 0.0
+	var slash := 0.0
+	if state == State.STRIKE:
+		var rest := smoothstep(RECOVER_START, STRIKE_TIME, _timer)
+		slash = smoothstep(SLASH_START, SLASH_END, _timer) * (1.0 - rest)
+		rear = smoothstep(0.0, SLASH_START * 0.8, _timer) * (1.0 - smoothstep(SLASH_START, SLASH_END, _timer))
+	var arm: Node3D = _limbs[2] if _side > 0.0 else _limbs[3]
+	var other: Node3D = _limbs[3] if _side > 0.0 else _limbs[2]
+	var speed := minf(delta * (60.0 if state == State.STRIKE else 9.0), 1.0)
+	_model.rotation.x = lerpf(_model.rotation.x, rear * 0.16 - slash * 0.1, speed)
+	_model.rotation.y = lerpf(_model.rotation.y, _side * (slash * 0.4 - rear * 0.55), speed)
+	_model.position.z = lerpf(_model.position.z, rear * 0.12 - slash * 0.02, speed)
+	_head.rotation.z = lerpf(_head.rotation.z, _side * (rear * 0.45 - slash * 0.3), speed)
+	_head.rotation.x = lerpf(_head.rotation.x, slash * 0.3, speed)
+	arm.rotation.z = lerpf(arm.rotation.z, _side * (rear * 0.7 - slash * 0.95), speed)
+	other.rotation.z = lerpf(other.rotation.z, -_side * (rear * 0.35 + slash * 0.5), speed)
+	# His arms get longer than they should be.
+	arm.scale.y = lerpf(arm.scale.y, 1.0 + (rear + slash) * 0.12, speed)
+	other.scale.y = lerpf(other.scale.y, 1.0, speed)
+	if state == State.STRIKE:
+		arm.rotation.x = lerpf(arm.rotation.x, rear * 2.5 + slash * 1.15, speed)
+		other.rotation.x = lerpf(other.rotation.x, rear * 0.7 - slash * 0.8, speed)
+		_limbs[0].rotation.x = lerpf(_limbs[0].rotation.x, _side * (slash * 0.55 - rear * 0.2), speed)
+		_limbs[1].rotation.x = lerpf(_limbs[1].rotation.x, -_side * (slash * 0.55 - rear * 0.2), speed)

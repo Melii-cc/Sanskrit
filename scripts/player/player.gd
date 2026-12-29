@@ -557,6 +557,10 @@ func talk(dialog: Dialog, talker: Talker) -> void:
 	_hud.dialog.open(dialog)
 
 
+func is_talking_to(talker: Talker) -> bool:
+	return state == State.TALK and _talker == talker
+
+
 func _talk(delta: float) -> void:
 	velocity = Vector3(0.0, 0.0 if is_on_floor() else velocity.y - _gravity * delta, 0.0)
 	move_and_slide()

@@ -43,7 +43,8 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 | What | Where |
 | --- | --- |
 | Percentages: gain, fading, noise | `scripts/enemy/patrol_grid.gd` |
-| Hit: distance, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
+| Hit: distance, `STRIKE_COOLDOWN`, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
+| Mosaic over his face: size `CENSOR_RADIUS` in `stalker.gd`, coarseness `censor_block` | `shaders/ps2_filter.gdshader` |
 | Locker and running limits (35% and 30%) | `scripts/enemy/stalker.gd` |
 | Player's speed after a hit: `RUSH_PACE`, `RUSH_TIME` | `scripts/player/player.gd` |
 
