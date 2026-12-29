@@ -44,6 +44,9 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 | --- | --- |
 | Percentages: gain, fading, noise | `scripts/enemy/patrol_grid.gd` |
 | Hit: distance, `STRIKE_COOLDOWN`, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
+| Hearing: `HEARING` (3 tiles), `LOCKER_HEARING` (2 tiles), `LOUD` and `EARSHOT` for loud sounds | `scripts/enemy/stalker.gd` |
+| Staring through windows: `STARE_TIME`, `STARE_PAUSE` | `scripts/enemy/stalker.gd` |
+| Eating people: `PREY_SIGHT`, `FEED_PRIVACY` and the times below | `scripts/enemy/stalker.gd` |
 | Mosaic over his face: size `CENSOR_RADIUS` in `stalker.gd`, coarseness `censor_block` | `shaders/ps2_filter.gdshader` |
 | Locker and running limits (35% and 30%) | `scripts/enemy/stalker.gd` |
 | Player's speed after a hit: `RUSH_PACE`, `RUSH_TIME` | `scripts/player/player.gd` |
@@ -54,7 +57,8 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 - `scenes/player`, `scripts/player`, `scripts/ui`, `scripts/sounds.gd`, `shaders`, `assets/sounds`
 - `scenes/world`, `scripts/world`: the enemy's scripts use doors, lockers, stairs and ladders,
   even if a map has none of them
-- `scripts/items`, and from `scenes/items` the files ending in `_model.tscn`: the player's hands
+- `scripts/story`: he eats people, and the dialog box is part of the player
+- `items`, `scripts/items`, and from `scenes/items` the files ending in `_model.tscn`: the player's hands
   and the fires use them. Items lying in a level can be deleted freely
 
 ## Debug keys

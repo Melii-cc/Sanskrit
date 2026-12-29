@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_pickup.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/items/bandage_model.tscn" id="2"]
+[ext_resource type="Resource" path="res://items/bandage.tres" id="3"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.32, 0.22, 0.32)
+
+[node name="Bandage" type="StaticBody3D"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("1")
+info = ExtResource("3")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+shape = SubResource("shape")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)

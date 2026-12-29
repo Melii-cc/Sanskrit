@@ -11,6 +11,8 @@ enum State {
 	DEAD,
 	HIDE,  ## Inside a locker.
 	TALK,
+	MENU,
+	HEAL,  ## Using a bandage or syringe.
 }
 
 enum Health { NORMAL, HURT, BROKEN }  ## One more hit after broken is death.
@@ -45,8 +47,6 @@ const IMPACT := preload("res://scenes/world/bullet_impact.tscn")
 const SHAKE_ANGLE := 0.055  ## Radians at full strength.
 const SHAKE_FADE := 2.2  ## Strength lost per second.
 
-const TALK_ASIDE := 0.24  ## Radians to look past people, which leaves room for the answers.
-
 const LOOK_FOV := 75.0
 const AIM_FOV := 52.0
 const HIDE_TURN := Vector2(0.55, 0.3)  ## How far the head can turn in a locker, in radians.
@@ -70,7 +70,7 @@ var state := State.WALK
 var health := Health.NORMAL
 var is_crouching := false
 var keys: Array[LockDesign] = []
-var books: Array[String] = []
+var items: Array[ItemInfo] = []  ## Everything for the menu except for lights and weapons.
 var coins := 0
 
 var _height := STAND_HEIGHT
@@ -92,6 +92,9 @@ var _ladder: Ladder
 var _locker: Locker
 var _found := false  ## The enemy has opened that locker.
 var _talker: Talker
+var _gear := {}  ## Menu entries of lights and weapons, by name.
+var _last_item: ItemInfo  ## Chosen when the menu opens.
+var _treated_with: ItemInfo
 var _door: Door  ## The door whose handle is being held.
 var _door_hold := 0.0
 var _door_grabbed := false  ## Pushing and pulling it with W and S.
@@ -110,6 +113,7 @@ var _peek_tween: Tween
 @onready var _hands: Hands = $Head/Camera/Hands
 @onready var equipment: Equipment = $Head/Camera/Equipment
 @onready var pistol: Pistol = $Head/Camera/Pistol
+@onready var _treatment: Treatment = $Head/Camera/Treatment
 @onready var _motion: HeadMotion = $HeadMotion
 @onready var breathing: Breathing = $Breathing
 @onready var _peek_camera: Camera3D = $PeekCamera
@@ -130,11 +134,28 @@ func _ready() -> void:
 	_hud.track_breathing(breathing)
 	_hud.smashed.connect(func() -> void: Sounds.play(&"shatter", global_position, 1.0))
 	_hud.dialog.closed.connect(_stop_talking)
+	_hud.menu.use_requested.connect(_treat)
+	_treatment.finished.connect(_finish_treatment)
 	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if state == State.TALK:
+			_hud.dialog.close()
+		else:
+			get_tree().quit()  # For now, until there is a pause menu.
+		return
 	if state == State.DEAD:
+		return
+	if state == State.MENU:
+		_hud.send_to_menu(event)
+		return
+	if event.is_action_pressed("inventory"):
+		_open_menu()
+		return
+	if event.is_action_pressed("map"):
+		_open_map()
 		return
 	# For testing, until there is something that attacks. Not part of the finished game.
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
@@ -149,8 +170,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look(event.relative * mouse_sensitivity)
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _physics_process(delta: float) -> void:
@@ -171,6 +190,12 @@ func _physics_process(delta: float) -> void:
 			_update_hiding()
 		State.TALK:
 			_talk(delta)
+		State.MENU:
+			_stand(delta)
+			if not _hud.menu.is_open:
+				_leave_menu()
+		State.HEAL:
+			_stand(delta)
 	# Interact only if walking before and after that step, so that the key press that
 	# leaves a ladder or keyhole doesn't immediately start using it again.
 	if started_in == State.WALK and state == State.WALK:
@@ -233,6 +258,12 @@ func hurt(by_monster := false) -> void:
 	Sounds.play(&"glass", global_position, 0.6)
 	if state == State.TALK:
 		_hud.dialog.close()
+	elif state == State.MENU:
+		_hud.menu.hide_now()
+		_leave_menu()
+	elif state == State.HEAL:
+		_treatment.cancel()  # Nothing is used up.
+		state = State.WALK
 	if health == Health.BROKEN:
 		_die(by_monster)
 		return
@@ -561,15 +592,18 @@ func is_talking_to(talker: Talker) -> bool:
 	return state == State.TALK and _talker == talker
 
 
-func _talk(delta: float) -> void:
+## Stays in place, but still falls.
+func _stand(delta: float) -> void:
 	velocity = Vector3(0.0, 0.0 if is_on_floor() else velocity.y - _gravity * delta, 0.0)
 	move_and_slide()
+
+
+func _talk(delta: float) -> void:
+	_stand(delta)
 	var way := _talker.face_position() - _head.global_position
 	var turn := minf(delta * 5.0, 1.0)
-	rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.z) - TALK_ASIDE, turn)
-	# Slightly below the face, so that the box doesn't cover it.
-	var pitch := atan2(way.y - 0.12, Vector2(way.x, way.z).length())
-	_head.rotation.x = lerpf(_head.rotation.x, pitch, turn)
+	rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.z), turn)
+	_head.rotation.x = lerpf(_head.rotation.x, atan2(way.y, Vector2(way.x, way.z).length()), turn)
 
 	if Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("ui_up"):
 		_hud.dialog.choose(-1)
@@ -583,6 +617,74 @@ func _talk(delta: float) -> void:
 func _stop_talking() -> void:
 	if state == State.TALK:
 		state = State.WALK
+
+
+# --- Menu and healing --------------------------------------------------------
+
+## What the mouse should do right now. The menu draws its own pointer.
+func mouse_mode() -> Input.MouseMode:
+	return Input.MOUSE_MODE_CONFINED_HIDDEN if state == State.MENU else Input.MOUSE_MODE_CAPTURED
+
+
+func _open_menu() -> void:
+	if state != State.WALK or _door:
+		return
+	state = State.MENU
+	Input.mouse_mode = mouse_mode()
+	_hud.menu.open(_belongings(), coins, health, _last_item)
+
+
+func _open_map() -> void:
+	var maps := items.filter(func(item: ItemInfo) -> bool: return item.is_map())
+	if state != State.WALK or _door or maps.is_empty():
+		return
+	state = State.MENU
+	Input.mouse_mode = mouse_mode()
+	_hud.menu.open_map(maps[-1])
+
+
+func _leave_menu() -> void:
+	if _hud.menu.chosen_item():
+		_last_item = _hud.menu.chosen_item()
+	state = State.WALK
+	if not is_using_menu:
+		Input.mouse_mode = mouse_mode()
+
+
+## Everything the player carries.
+func _belongings() -> Array[ItemInfo]:
+	var all := items.duplicate()
+	if equipment.item == Equipment.Item.LANTERN:
+		all.append(_gear_item("Lantern", "It dies when it wants to. Any fire lights it again.",
+				"res://scenes/items/lantern_model.tscn"))
+	elif equipment.item == Equipment.Item.FLASHLIGHT:
+		all.append(_gear_item("Flashlight", "Bright. You are not the only one who sees it.",
+				"res://scenes/items/flashlight_model.tscn"))
+	if pistol.owned:
+		all.append(_gear_item("Pistol", "Loaded: %d\nSpare rounds: %d" % [pistol.loaded, pistol.reserve],
+				"res://scenes/items/pistol_model.tscn"))
+	return all
+
+
+func _gear_item(gear_name: String, text: String, model: String) -> ItemInfo:
+	if gear_name not in _gear:
+		_gear[gear_name] = ItemInfo.create(gear_name, text, ItemInfo.Kind.GEAR, model)
+	_gear[gear_name].description = text
+	return _gear[gear_name]
+
+
+func _treat(item: ItemInfo) -> void:
+	_leave_menu()
+	state = State.HEAL
+	_treated_with = item
+	_treatment.start(item)
+
+
+func _finish_treatment() -> void:
+	items.erase(_treated_with)
+	health = maxi(health - _treated_with.strength(), 0) as Health
+	_hud.mend(health)
+	state = State.WALK
 
 
 # --- Pistol ------------------------------------------------------------------
@@ -709,14 +811,18 @@ func add_key(design: LockDesign) -> void:
 	if design not in keys:
 		keys.append(design)
 		_hud.add_key(design)
-		_hud.pickups.add_item(design.name + " key")
-	_noise(&"pickup", 0.15)
+		var item := ItemInfo.create(design.name + " key", "Fits every lock with this sign on it.",
+				ItemInfo.Kind.KEY, "res://scenes/items/key.tscn")
+		item.design = design
+		take_item(item)
 
 
-func take_book(title: String) -> void:
+## Something that shows up in the menu, such as a book or a bandage.
+func take_item(item: ItemInfo) -> void:
 	_noise(&"pickup", 0.15)
-	books.append(title)
-	_hud.pickups.add_item(title)
+	items.append(item)
+	_last_item = item
+	_hud.pickups.add_item(item.name)
 
 
 func take_coins(amount: int) -> void:
@@ -806,5 +912,6 @@ func _update_prompt() -> void:
 					lines.append(label)
 				else:
 					icon = HandIcon.Kind.USE
-	_hud.show_ammo(pistol.drawn and state != State.TALK, pistol.loaded)
-	_hud.show_state(icon, "\n".join(lines), state not in [State.PEEK, State.HIDE, State.TALK] and not pistol.aiming and not _door_grabbed)
+	_hud.show_ammo(pistol.drawn and state not in [State.TALK, State.MENU, State.HEAL], pistol.loaded)
+	_hud.pickups.visible = state not in [State.MENU, State.HEAL]
+	_hud.show_state(icon, "\n".join(lines), state not in [State.PEEK, State.HIDE, State.TALK, State.MENU, State.HEAL] and not pistol.aiming and not _door_grabbed)

@@ -31,11 +31,14 @@ var _dot := 6.0  ## Size of a big pixel, in real screen pixels.
 @onready var _meter: SoundMeter = $Screen/SoundMeter
 @onready var pickups: PickupList = $Screen/Pickups
 @onready var dialog: DialogBox = $Screen/Dialog
+@onready var menu: InventoryMenu = $Screen/Menu
+@onready var _view: ModelView = $ModelView
 
 
 func _ready() -> void:
 	_picture.texture = _screen.get_texture()
 	_shard_picture.texture = _shards.get_texture()
+	menu.use_view(_view)
 	_glass.fallen.connect(_show_death)
 	_death.button_shown.connect(_offer_respawn)
 	_glass.struck.connect(smashed.emit)
@@ -65,11 +68,21 @@ func _fit() -> void:
 	# The window stretches the interface, but the big pixels must match those of the world.
 	var unit := Vector2.ONE * _dot / get_viewport().get_final_transform().get_scale()
 	_shards.size = _screen.size
+	_view.size = _screen.size
 	for picture: TextureRect in [_picture, _shard_picture]:
 		picture.size = Vector2(_screen.size)
 		picture.scale = unit
 	_respawn.position = _death.button_rect().position * unit
 	_respawn.size = _death.button_rect().size * unit
+
+
+## Passes input on to the menu, with positions in big pixels.
+func send_to_menu(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		var motion: Vector2 = event.relative if event is InputEventMouseMotion else Vector2.ZERO
+		menu.handle(event, event.position / _picture.scale, motion / _picture.scale)
+	else:
+		menu.handle(event)
 
 
 ## Updates the hand in the middle and the text in the bottom right corner.
@@ -78,7 +91,8 @@ func show_state(icon: HandIcon.Kind, text: String, crosshair: bool) -> void:
 	if _corner.text != text:
 		_corner.text = text
 	_crosshair.visible = crosshair and icon == HandIcon.Kind.NONE
-	_meter.visible = not dialog.has_box()
+	_meter.visible = not dialog.has_box() and not menu.is_open
+	_keys.visible = not menu.is_open
 	# Messages about items stack up above whatever else is in the corner.
 	pickups.lift = _corner.lift + (9.0 if text else 0.0)
 
@@ -106,6 +120,13 @@ func show_health(level: Player.Health) -> void:
 	create_tween().tween_method(_set_red, 0.45, REDNESS[level], 0.7).set_ease(Tween.EASE_OUT)
 
 
+## Closes cracks again after the player has been treated.
+func mend(level: Player.Health) -> void:
+	_glass.mend_to(SHATTERED[level])
+	var red: float = _shard_picture.material.get_shader_parameter(&"red")
+	create_tween().tween_method(_set_red, red, REDNESS[level], 1.4)
+
+
 ## Freezes the picture and lets it fall to pieces, then offers to respawn. The enemy smashes it
 ## with a single blow.
 func fall_apart(by_monster := false) -> void:
@@ -115,6 +136,7 @@ func fall_apart(by_monster := false) -> void:
 	for part: CanvasItem in _screen.get_children():
 		part.visible = false
 		part.process_mode = Node.PROCESS_MODE_DISABLED
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_shard_picture.visible = true
 	_shard_picture.material.set_shader_parameter(&"falling", true)
 	_death.by_monster = by_monster

@@ -29,15 +29,35 @@ Each answer is a **DialogAnswer** with its `text` and `then`, another Dialog tha
 That one can ask a question again. If `then` is empty, the talk ends.
 
 E, click or Space: show the whole text, then go on. W, S or the mouse wheel: choose an answer.
-The enemy doesn't wait during a talk, and a hit ends it.
+Esc leaves. The enemy doesn't wait during a talk, and a hit ends it.
+
+With `can_be_eaten` on, the enemy comes for him some seconds after the first talk and eats him.
+He doesn't eat anybody the player hasn't talked to yet.
 
 ## Pickups
 
 | Scene | Settings |
 | --- | --- |
 | `scenes/items/coins.tscn` | `amount` |
-| `scenes/items/book.tscn` | `title`, shown in the pickup message |
+| `scenes/items/book.tscn` | `title`, `description` and `pages`. Long pages are split up by themselves |
+| `scenes/items/map.tscn` | `title`, `description` and `picture`, which can be any image |
+| `scenes/items/bandage.tscn` | None. Heals one level |
+| `scenes/items/syringe.tscn` | None. Heals everything |
 
-The player's `coins` and `books` hold what was collected. Tab doesn't do anything yet.
+The texts of bandages and syringes are in the folder `items`.
+
+## Menu
+
+| Key | What it does |
+| --- | --- |
+| Tab | Opens and closes the menu. The game goes on behind it, and a hit closes it |
+| Mouse, wheel, W, S | Choose |
+| E or click | Use, read or open. F looks at the 3D model |
+| Drag, wheel | Turn the model and zoom |
+| A, D or click | Turn the pages of a book |
+| M | Opens the map once it was picked up |
+| Esc | Leaves a talk. Anywhere else it quits the game for now |
+
+Using a bandage or syringe takes a few seconds without moving. A hit stops it and nothing is used up.
 
 The font knows A to Z, Ä, Ö, Ü, digits and `. , ! ? ' " : + - / ( ) [ ] >`.

@@ -79,6 +79,22 @@ static func line_width(line: String) -> float:
 	return width
 
 
+## The dots that make up a line of text, without a shadow.
+static func dots_of(line: String, at: Vector2) -> PackedVector2Array:
+	var dots := PackedVector2Array()
+	for character in line.to_upper():
+		var wide: Array = WIDE_GLYPHS.get(character, [])
+		var rows: String = GLYPHS.get(character, "00000")
+		var columns: int = wide[0] if wide else 3
+		for row in 5:
+			var bits: int = wide[row + 1] if wide else rows[row].to_int()
+			for column in columns:
+				if bits & (1 << (columns - 1 - column)):
+					dots.append(at + Vector2(column, row))
+		at.x += line_width(character)
+	return dots
+
+
 static func draw_glyph(canvas: CanvasItem, character: String, at: Vector2, dot: float, ink: Color) -> void:
 	var wide: Array = WIDE_GLYPHS.get(character, [])
 	var rows: String = GLYPHS.get(character, "00000")

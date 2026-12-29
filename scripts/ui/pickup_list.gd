@@ -81,7 +81,7 @@ func _draw() -> void:
 			var width := PixelText.line_width(text) + 9.0
 			var x := size.x - width + roundf(tucked * (width + 8.0))
 			PixelText.draw_line_at(self, text, Vector2(x, y), INK)
-			_draw_coin(Vector2(x + width - 7.0, y - 1.0))
+			draw_coin(self, Vector2(x + width - 7.0, y - 1.0))
 		else:
 			var hint_left := PixelText.line_width(entry.text) + 8.0
 			var width := hint_left + PixelText.line_width(HINT_TEXT)
@@ -90,8 +90,8 @@ func _draw() -> void:
 			PixelText.draw_line_at(self, HINT_TEXT, Vector2(x + hint_left, y), HINT)
 
 
-func _draw_coin(corner: Vector2) -> void:
+static func draw_coin(canvas: CanvasItem, corner: Vector2) -> void:
 	for y in COIN.size():
 		for x in COIN[y].length():
 			if COIN[y][x] != ".":
-				draw_rect(Rect2(corner + Vector2(x, y), Vector2.ONE), COIN_COLORS[COIN[y][x]])
+				canvas.draw_rect(Rect2(corner + Vector2(x, y), Vector2.ONE), COIN_COLORS[COIN[y][x]])

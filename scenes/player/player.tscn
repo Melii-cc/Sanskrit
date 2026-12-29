@@ -34,6 +34,12 @@
 [ext_resource type="Script" path="res://scripts/ui/dialog_box.gd" id="23"]
 [ext_resource type="Script" path="res://scripts/ui/pickup_list.gd" id="24"]
 
+[ext_resource type="PackedScene" path="res://scenes/player/treatment.tscn" id="25"]
+[ext_resource type="Script" path="res://scripts/ui/inventory_menu.gd" id="26"]
+[ext_resource type="Script" path="res://scripts/ui/model_view.gd" id="27"]
+[ext_resource type="Script" path="res://scripts/ui/book_view.gd" id="28"]
+[ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="29"]
+
 [sub_resource type="StyleBoxEmpty" id="nothing"]
 
 [sub_resource type="ShaderMaterial" id="broken_glass"]
@@ -202,6 +208,8 @@ spot_angle_attenuation = 1.6
 
 [node name="Pistol" parent="Head/Camera" instance=ExtResource("10")]
 
+[node name="Treatment" parent="Head/Camera" instance=ExtResource("25")]
+
 [node name="PeekCamera" type="Camera3D" parent="."]
 top_level = true
 near = 0.03
@@ -364,6 +372,53 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("23")
 
+[node name="Menu" type="Control" parent="HUD/Screen"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("26")
+
+[node name="Model" type="TextureRect" parent="HUD/Screen/Menu"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Book" type="Control" parent="HUD/Screen/Menu"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("28")
+
+[node name="Map" type="Control" parent="HUD/Screen/Menu"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("29")
+
+[node name="Pointer" type="Control" parent="HUD/Screen/Menu"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="Death" type="Control" parent="HUD/Screen"]
 visible = false
 anchors_preset = 15
@@ -373,6 +428,15 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("17")
+
+[node name="ModelView" type="SubViewport" parent="HUD"]
+own_world_3d = true
+transparent_bg = true
+handle_input_locally = false
+gui_disable_input = true
+size = Vector2i(192, 108)
+render_target_update_mode = 0
+script = ExtResource("27")
 
 [node name="Shards" type="SubViewport" parent="HUD"]
 disable_3d = true

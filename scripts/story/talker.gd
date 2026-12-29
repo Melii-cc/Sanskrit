@@ -1,15 +1,29 @@
 class_name Talker
 extends Interactable
 ## Somebody to talk to. He turns his head to whoever comes close, and all of himself to whoever
-## he talks to.
+## he talks to. After a talk, the enemy comes to eat him.
+
+enum Fate { ALIVE, HELD, DEAD, EATEN }
 
 const LOOK_RANGE := 5.0
 const HEAD_TURN := 1.1  ## Radians to each side.
 const BODY_TURN := 4.0  ## Radians per second.
 
 @export var dialog: Dialog
+## The enemy leaves him alone until the player has talked to him once, so that nothing is missed.
+@export var can_be_eaten := true
+
+const LURE_DELAY := 5.0  ## Seconds after a talk until the enemy gets curious.
 
 var _time := randf() * 10.0
+var fate := Fate.ALIVE
+var has_talked := false
+
+var _holder: Node3D  ## The enemy, once he has got hold of him.
+var _lure := INF
+var _fear := 0.0
+var _threat := Vector3.ZERO
+var _parts: Array = []  ## What is left to eat, in that order.
 var _step := 0.0  ## How much he is stepping around, from 0 to 1.
 
 @onready var _body: Node3D = $Model
@@ -17,11 +31,19 @@ var _step := 0.0  ## How much he is stepping around, from 0 to 1.
 @onready var _legs: Array[Node3D] = [$Model/LegLeft, $Model/LegRight]
 
 
+func _ready() -> void:
+	add_to_group(&"prey")
+	_parts = [[$Model/ArmLeft, $Model/HandLeft], [$Model/ArmRight, $Model/HandRight],
+			[_legs[0]], [_legs[1]], [_head], [$Model/Body, $Model/Scarf]]
+
+
 func can_interact(_player: Player) -> bool:
-	return dialog != null
+	return dialog != null and fate == Fate.ALIVE and _fear == 0.0
 
 
 func interact(player: Player) -> void:
+	has_talked = true
+	_lure = LURE_DELAY
 	player.talk(dialog, self)
 
 
@@ -31,6 +53,10 @@ func face_position() -> Vector3:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if fate == Fate.HELD:
+		_struggle(delta)
+	if fate != Fate.ALIVE:
+		return
 	_body.rotation.z = sin(_time * 0.9) * 0.012
 	var player: Player = get_tree().get_first_node_in_group(&"player")
 	var is_near := player and player.global_position.distance_to(global_position) < LOOK_RANGE
@@ -41,8 +67,18 @@ func _process(delta: float) -> void:
 	var goal := _body.rotation.y
 	if not is_near:
 		goal = 0.0
+		_attract(delta)
 	elif player.is_talking_to(self):
 		goal = angle
+	else:
+		_attract(delta)
+	if _fear > 0.0:
+		_fear = maxf(_fear - delta, 0.0)
+		var from := to_local(_threat)
+		angle = atan2(-from.x, -from.z)
+		goal = angle
+		is_near = true
+		_body.rotation.z += sin(_time * 47.0) * 0.02
 	var left := angle_difference(_body.rotation.y, goal)
 	_body.rotation.y += clampf(left * minf(delta * 7.0, 1.0), -BODY_TURN * delta, BODY_TURN * delta)
 	_step = lerpf(_step, clampf(absf(left) * 2.0, 0.0, 1.0), minf(delta * 10.0, 1.0))
@@ -51,3 +87,118 @@ func _process(delta: float) -> void:
 
 	var turn := clampf(angle_difference(_body.rotation.y, angle), -HEAD_TURN, HEAD_TURN) if is_near else 0.0
 	_head.rotation.y = lerp_angle(_head.rotation.y, turn, minf(delta * 3.0, 1.0))
+
+
+# --- Being eaten -------------------------------------------------------------
+
+func is_prey() -> bool:
+	if fate == Fate.ALIVE:
+		var player: Player = get_tree().get_first_node_in_group(&"player")
+		return can_be_eaten and has_talked and not (player and player.is_talking_to(self))
+	return fate == Fate.DEAD
+
+
+## Where to go to eat him.
+func meal_point() -> Vector3:
+	return global_position if fate in [Fate.ALIVE, Fate.HELD] else meal_spot()
+
+
+## The voices were loud enough for the enemy to come and have a look, a little later.
+func _attract(delta: float) -> void:
+	if _lure == INF:
+		return
+	_lure -= delta
+	if _lure <= 0.0:
+		_lure = INF
+		var grid: PatrolGrid = get_tree().get_first_node_in_group(&"patrol_grid")
+		if can_be_eaten and grid and grid.tile_at(global_position) >= 0:
+			grid.forget(grid.tile_at(global_position))
+
+
+## The enemy is coming for him.
+func fear(from: Vector3) -> void:
+	if fate == Fate.ALIVE and from.distance_to(global_position) < LOOK_RANGE:
+		_fear = 0.5
+		_threat = from
+
+
+func seize(holder: Node3D) -> void:
+	fate = Fate.HELD
+	_holder = holder
+	$Collision.disabled = true
+
+
+## Hangs in the enemy's hands, face to face with him, and kicks.
+func _struggle(delta: float) -> void:
+	var speed := minf(delta * 9.0, 1.0)
+	var goal := _holder.to_global(Vector3(0.0, 0.32, -0.82))
+	_body.global_position = _body.global_position.lerp(goal, speed)
+	var facing := _holder.global_rotation.y + PI
+	_body.global_rotation.y = lerp_angle(_body.global_rotation.y, facing, speed)
+	_body.rotation.z = sin(_time * 19.0) * 0.07
+	_head.rotation = Vector3(0.25, sin(_time * 15.0) * 0.4, 0.0)
+	for i in _legs.size():
+		_legs[i].rotation.x = sin(_time * 17.0 + i * PI) * 0.5
+		var arm: Node3D = _parts[i][0]
+		arm.rotation.x = sin(_time * 21.0 + i * PI) * 0.35
+
+
+## Whatever happens, once the enemy has touched him it is over.
+func let_go() -> void:
+	if fate == Fate.HELD:
+		die()
+
+
+## Bitten. The hat flies off and he drops to the floor in front of the enemy.
+func die() -> void:
+	fate = Fate.DEAD
+	var neck := _head.global_position
+	Ketchup.burst(self, neck, 60, 4.2)
+	var forward := -_holder.global_basis.z
+	var right := _holder.global_basis.x
+	var middle := _holder.global_position + forward * Stalker.MEAL_REACH
+	middle.y = global_position.y
+	_lose_hat(middle - forward * 0.1 - right * 1.35)
+	# On his back, across the enemy's way.
+	var lying := Transform3D(Basis(right.cross(Vector3.DOWN), right, Vector3.DOWN),
+			middle - right * 0.9 + Vector3.UP * 0.14)
+	var fall := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_interval(0.25)
+	fall.tween_property(_body, "global_transform", lying, 0.45)
+	fall.tween_callback(func() -> void:
+		Ketchup.puddle(self, middle, 0.75)
+		Ketchup.burst(self, middle + Vector3.UP * 0.2, 24)
+		Sounds.play(&"step", middle, 0.8, false))
+	for part: Array in _parts:
+		create_tween().tween_property(part[0], "rotation:x", randf_range(-0.2, 0.2), 0.5)
+
+
+func _lose_hat(to: Vector3) -> void:
+	for piece: Node3D in [$Model/Head/Brim, $Model/Head/Crown]:
+		var height := 0.02 if piece.name == &"Brim" else 0.09
+		piece.reparent(self)
+		var flight := create_tween()
+		flight.tween_property(piece, "global_position", piece.global_position.lerp(to, 0.5) + Vector3.UP * 0.7, 0.3)
+		flight.tween_property(piece, "global_position", to + Vector3.UP * height, 0.4).set_ease(Tween.EASE_IN)
+		create_tween().tween_property(piece, "global_rotation", Vector3(0.0, 0.8, 0.0), 0.7)
+
+
+## The enemy takes a bite. Returns false once there is nothing left.
+func lose_part() -> bool:
+	var part: Array = _parts.pop_front()
+	Ketchup.burst(self, part[0].global_position + Vector3.UP * 0.1, 26)
+	for piece: Node3D in part:
+		var shrink := create_tween()
+		shrink.tween_property(piece, "scale", Vector3.ONE * 0.05, 0.12)
+		shrink.tween_callback(piece.hide)
+	if not _parts.is_empty():
+		return true
+	fate = Fate.EATEN
+	Ketchup.bottle(self, meal_spot() + _holder.global_basis.x * 0.95)
+	return false
+
+
+## Where he lies, or lay.
+func meal_spot() -> Vector3:
+	var at := _body.to_global(Vector3.UP * 0.9)
+	return Vector3(at.x, global_position.y, at.z)

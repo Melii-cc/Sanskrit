@@ -16,6 +16,7 @@ const CRUMBLE_TIME := 1.0
 const FALL_DELAY := 0.35  ## Between a shard cracking and coming loose.
 const BLOW_TIME := 1.6  ## When that blow lands. It can also come first and leave nothing to crumble.
 const BLOW_FREEZE := 0.07  ## The smashed glass hangs for a moment before it bursts.
+const MEND_TIME := 1.4  ## How long it takes until healed cracks are gone.
 const GRAVITY := 520.0
 ## Where something hit the glass, as a share of the screen. Cracks spread from these.
 const IMPACTS: Array[Vector2] = [Vector2(0.05, 0.32), Vector2(0.96, 0.2), Vector2(0.92, 0.82),
@@ -39,6 +40,9 @@ class Shard:
 var share := 0.0
 
 var _shards: Array[Shard] = []
+var _mending: Array[Shard] = []  ## Cracks that are about to close.
+var _mend_wait := 0.0
+var _mend_count := 1
 var _clock := 0.0  ## Seconds since the last blow.
 var _seed := randi()
 var _picture: Texture2D  ## The last frame before dying. Only set while falling.
@@ -59,6 +63,12 @@ func _process(delta: float) -> void:
 	if _clock <= BREAK_TIME:
 		_clock += delta
 		queue_redraw()
+	if not _mending.is_empty():
+		_mend_wait -= delta
+		while _mend_wait <= 0.0 and not _mending.is_empty():
+			_mending.pop_back().breaks_at = INF
+			_mend_wait += MEND_TIME / _mend_count
+		queue_redraw()
 	if not _picture:
 		return
 	_time += delta
@@ -73,6 +83,7 @@ func _process(delta: float) -> void:
 
 ## Shatters more of the screen, up to [param new_share] of it. The cracks spread from the impacts.
 func break_to(new_share: float) -> void:
+	_mend_at_once()
 	share = new_share
 	var fresh: Array[Shard] = []
 	var left := share * size.x * size.y
@@ -93,6 +104,27 @@ func break_to(new_share: float) -> void:
 	for shard in fresh:
 		var way := inverse_lerp(nearest, furthest + 0.01, _distance_to_impact(shard))
 		shard.breaks_at = clampf(way + randf_range(-0.12, 0.12), 0.02, 1.0) * BREAK_TIME
+
+
+## Closes cracks one after the other, from the middle outwards, until [param new_share] is left.
+func mend_to(new_share: float) -> void:
+	_mend_at_once()
+	share = new_share
+	var left := share * size.x * size.y
+	for shard in _shards:
+		if left <= 0.0 and shard.breaks_at < INF:
+			_mending.append(shard)
+		left -= shard.area
+	_mending.sort_custom(func(a: Shard, b: Shard) -> bool:
+		return a.centre.distance_to(size * 0.5) > b.centre.distance_to(size * 0.5))
+	_mend_count = maxi(_mending.size(), 1)
+	_mend_wait = 0.0
+
+
+func _mend_at_once() -> void:
+	for shard in _mending:
+		shard.breaks_at = INF
+	_mending.clear()
 
 
 func _distance_to_impact(shard: Shard) -> float:

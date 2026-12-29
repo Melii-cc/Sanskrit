@@ -65,7 +65,7 @@ func _show_map(shown: bool) -> void:
 	# While shown, the map takes all clicks, so none of them reach the game.
 	_map.mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
 	if _player.state != Player.State.DEAD:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shown else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shown else _player.mouse_mode()
 
 
 func _process(_delta: float) -> void:

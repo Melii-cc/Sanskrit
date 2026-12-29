@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="gauze"]
+albedo_color = Color(0.86, 0.83, 0.74, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="shade"]
+albedo_color = Color(0.62, 0.58, 0.5, 1)
+
+[sub_resource type="StandardMaterial3D" id="cross"]
+albedo_color = Color(0.75, 0.08, 0.06, 1)
+[sub_resource type="CylinderMesh" id="roll"]
+material = SubResource("gauze")
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.07
+radial_segments = 10
+rings = 1
+
+[sub_resource type="CylinderMesh" id="core"]
+material = SubResource("shade")
+top_radius = 0.016
+bottom_radius = 0.016
+height = 0.073
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="tail"]
+material = SubResource("gauze")
+size = Vector3(0.07, 0.006, 0.07)
+
+[sub_resource type="BoxMesh" id="long"]
+material = SubResource("cross")
+size = Vector3(0.012, 0.004, 0.036)
+
+[sub_resource type="BoxMesh" id="wide"]
+material = SubResource("cross")
+size = Vector3(0.036, 0.004, 0.012)
+
+[node name="BandageModel" type="Node3D"]
+[node name="Roll" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0.045, 0)
+mesh = SubResource("roll")
+
+[node name="Core" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0.045, 0)
+mesh = SubResource("core")
+
+[node name="Tail" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.004, 0.045)
+mesh = SubResource("tail")
+
+[node name="CrossLong" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0)
+mesh = SubResource("long")
+
+[node name="CrossWide" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0)
+mesh = SubResource("wide")

@@ -13,6 +13,7 @@ const LINES := 3  ## Per page. Longer texts are spread over more pages.
 const READING_TIME := 1.6  ## Yellow text moves on by itself after this long,
 const READING_TIME_PER_LETTER := 0.045  ## plus this for each letter.
 const SUBTITLE_LIFT := 26.0  ## Keeps clear of the bars and messages at the very bottom.
+const FACE_ROOM := 13.0
 const MARGIN := 5.0
 const PADDING := 5.0
 const INK := Color(0.88, 0.85, 0.74)
@@ -220,8 +221,10 @@ func _draw_answers(box: Rect2) -> void:
 	var rows: Array[PackedStringArray] = []
 	var count := 0
 	var widest := 0.0
+	# Stays right of the middle, where the face of the speaker is.
+	var room := box.end.x - (size.x * 0.5 + FACE_ROOM) - 16.0
 	for answer in _dialog.answers:
-		rows.append(wrap_text(answer.text, box.size.x - 32.0))
+		rows.append(wrap_text(answer.text, room))
 		count += rows[-1].size()
 		for line in rows[-1]:
 			widest = maxf(widest, PixelText.line_width(line))
