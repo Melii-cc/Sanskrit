@@ -1,7 +1,10 @@
 class_name Walkable
 extends NavigationRegion3D
-## Works out where the enemy can walk, from the solid parts of the level. Locked doors count as
-## walls and open ones are in the way, so the map is made again whenever a door has changed.
+## Works out where the enemy can walk, from the solid parts of the level. There are two maps:
+## - The upright one, for walking around open doors.
+## - The low one, for everywhere he can get at all. It includes passages he has to crouch in, and
+##   ignores open doors, since he can shove those shut.
+## Locked doors are walls on both. They are made again whenever a door has changed.
 
 signal changed
 
@@ -10,6 +13,10 @@ const CELL_HEIGHT := 0.1
 const DOOR_CHECK_TIME := 0.25
 const LADDER_COST := 4.0  ## A metre of ladder is worth a detour of this many metres.
 const LADDER_REACH := 0.6
+const HEIGHT := 1.9
+const LOW_HEIGHT := 1.0
+const DETOUR := 1.5  ## He stays upright as long as that is not further than this many times the low way,
+const DETOUR_EXTRA := 4.0  ## plus this many metres.
 
 var area := AABB()  ## The part of the level that is looked at. Empty for all of it.
 var is_built := false
@@ -20,7 +27,11 @@ var _outdated := false
 var _doors: Array = []  ## How the doors stood when the map was made.
 var _door_timer := 0.0
 var _solids := {}  ## CSG shape to its triangles. Making them takes long, and they never change.
-var _links := {}  ## Ladder to the link between its ends.
+var _links := {}  ## The ladders whose ends are joined already.
+var _low_map := RID()
+var _low_region := RID()
+var _low_mesh: NavigationMesh
+var _bakes_left := 0
 
 
 func _ready() -> void:
@@ -29,15 +40,27 @@ func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	var map := get_navigation_map()
-	NavigationServer3D.map_set_cell_size(map, CELL)
-	NavigationServer3D.map_set_cell_height(map, CELL_HEIGHT)
-	# Updates in the background can arrive late and out of step when the computer is busy.
-	NavigationServer3D.map_set_use_async_iterations(map, false)
+	_low_map = NavigationServer3D.map_create()
+	_low_region = NavigationServer3D.region_create()
+	for each: RID in [map, _low_map]:
+		NavigationServer3D.map_set_cell_size(each, CELL)
+		NavigationServer3D.map_set_cell_height(each, CELL_HEIGHT)
+		# Updates in the background can arrive late and out of step when the computer is busy.
+		NavigationServer3D.map_set_use_async_iterations(each, false)
 	NavigationServer3D.region_set_use_async_iterations(get_rid(), false)
+	NavigationServer3D.region_set_use_async_iterations(_low_region, false)
+	NavigationServer3D.map_set_active(_low_map, true)
+	NavigationServer3D.region_set_map(_low_region, _low_map)
 	# The level's CSG shapes need a moment before they have collision.
 	for i in 3:
 		await get_tree().physics_frame
 	rebuild()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _low_map.is_valid():
+		NavigationServer3D.free_rid(_low_region)
+		NavigationServer3D.free_rid(_low_map)
 
 
 func _physics_process(delta: float) -> void:
@@ -70,18 +93,11 @@ func rebuild() -> void:
 	_outdated = false
 	_doors = _look_at_doors()
 	var level := get_tree().current_scene if get_tree().current_scene else get_tree().root
-	var mesh := NavigationMesh.new()
+	var mesh := _new_mesh(HEIGHT)
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	mesh.geometry_collision_mask = 1
 	mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_EXPLICIT
 	mesh.geometry_source_group_name = &"walkable_solid"
-	mesh.cell_size = CELL
-	mesh.cell_height = CELL_HEIGHT
-	mesh.agent_height = 1.9
-	mesh.agent_radius = 0.375
-	mesh.agent_max_climb = 0.3
-	mesh.edge_max_error = 0.4  # Otherwise outlines are rounded off into doors and corners.
-	mesh.filter_baking_aabb = area
 	var source := NavigationMeshSourceGeometryData3D.new()
 	for type: String in ["StaticBody3D", "GridMap"]:
 		for solid: Node3D in level.find_children("*", type, true, false):
@@ -103,8 +119,6 @@ func rebuild() -> void:
 		else:
 			# Doorways are passed on the handle side, where an open panel is not in the way.
 			_block(source, door.global_transform, Rect2(-0.1, -0.44, 0.54, 0.88))
-			if door.is_wide_open():
-				_block(source, door.panel_transform(), Rect2(-0.1, -0.44, 1.55, 0.88))
 	# Stairs are too narrow for the distance he keeps from edges.
 	for stairs: Stairs in get_tree().get_nodes_in_group(&"stairs"):
 		source.add_faces(stairs.ramp_faces(0.15), stairs.global_transform)
@@ -117,19 +131,41 @@ func rebuild() -> void:
 		_link(ladder)
 	for thing: Node3D in get_tree().get_nodes_in_group(&"walk_around"):
 		_block(source, thing.global_transform, Rect2(-0.75, -0.75, 1.5, 1.5))
-	NavigationServer3D.bake_from_source_geometry_data_async(mesh, source, _use.bind(mesh))
+	var upright := NavigationMeshSourceGeometryData3D.new()
+	upright.merge(source)
+	for door: Door in get_tree().get_nodes_in_group(&"doors"):
+		if not door.locked and door.is_wide_open():
+			_block(upright, door.panel_transform(), Rect2(-0.1, -0.44, 1.55, 0.88))
+	var low := _new_mesh(LOW_HEIGHT)
+	_bakes_left = 2
+	NavigationServer3D.bake_from_source_geometry_data_async(mesh, upright, _use.bind(mesh, low))
+	NavigationServer3D.bake_from_source_geometry_data_async(low, source, _use.bind(mesh, low))
+
+
+func _new_mesh(height: float) -> NavigationMesh:
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = CELL
+	mesh.cell_height = CELL_HEIGHT
+	mesh.agent_height = height
+	mesh.agent_radius = 0.375
+	mesh.agent_max_climb = 0.3
+	mesh.edge_max_error = 0.4  # Otherwise outlines are rounded off into doors and corners.
+	mesh.filter_baking_aabb = area
+	return mesh
 
 
 ## Joins the floors at both ends of a ladder.
 func _link(ladder: Ladder) -> void:
 	if _links.has(ladder):
 		return
-	var link := NavigationLink3D.new()
-	link.start_position = ladder.to_local(ladder.bottom_point())
-	link.end_position = ladder.to_local(ladder.top_point())
-	link.travel_cost = LADDER_COST
-	ladder.add_child(link)
-	_links[ladder] = link
+	for map: RID in [get_navigation_map(), _low_map]:
+		var link := NavigationLink3D.new()
+		link.start_position = ladder.to_local(ladder.bottom_point())
+		link.end_position = ladder.to_local(ladder.top_point())
+		link.travel_cost = LADDER_COST
+		ladder.add_child(link)
+		link.set_navigation_map(map)
+	_links[ladder] = true
 
 
 ## The ladder that leads from one point of a path to the next, or null.
@@ -153,28 +189,34 @@ func _block(source: NavigationMeshSourceGeometryData3D, where: Transform3D, rect
 	source.add_projected_obstruction(outline, where.origin.y - 0.5, 2.5, true)
 
 
-## Whether the navigation map answers with this mesh already, and not with an older or empty one.
-func _is_in_use(mesh: NavigationMesh) -> bool:
+## Whether a navigation map answers with this mesh already, and not with an older or empty one.
+func _is_in_use(map: RID, mesh: NavigationMesh) -> bool:
 	var points := mesh.get_vertices()
 	for i in range(0, points.size(), ceili(points.size() / 8.0)):
-		if nearest(points[i]).distance_to(points[i]) > CELL * 2.0:
+		if NavigationServer3D.map_get_closest_point(map, points[i]).distance_to(points[i]) > CELL * 2.0:
 			return false
 	return true
 
 
-func _use(mesh: NavigationMesh) -> void:
-	if not is_inside_tree():
+## Called as each of the two maps is done.
+func _use(mesh: NavigationMesh, low: NavigationMesh) -> void:
+	_bakes_left -= 1
+	if _bakes_left > 0 or not is_inside_tree():
 		return
 	var map := get_navigation_map()
 	var before := NavigationServer3D.map_get_iteration_id(map)
+	var before_low := NavigationServer3D.map_get_iteration_id(_low_map)
 	navigation_mesh = mesh
+	_low_mesh = low
+	NavigationServer3D.region_set_navigation_mesh(_low_region, low)
 	var now_locked: Array[bool] = []
 	now_locked.assign(_doors.map(func(door: float) -> bool: return is_inf(door)))
 	locks = now_locked
 	# The new mesh only counts once the navigation map has taken it in.
 	for i in 120:
 		await get_tree().physics_frame
-		if NavigationServer3D.map_get_iteration_id(map) != before and _is_in_use(mesh):
+		if NavigationServer3D.map_get_iteration_id(map) != before and _is_in_use(map, mesh) \
+				and NavigationServer3D.map_get_iteration_id(_low_map) != before_low and _is_in_use(_low_map, low):
 			break
 	await get_tree().physics_frame
 	_building = false
@@ -187,10 +229,10 @@ func _use(mesh: NavigationMesh) -> void:
 ## Every flat piece of the map, as its corners.
 func polygons() -> Array[PackedVector3Array]:
 	var result: Array[PackedVector3Array] = []
-	var points := navigation_mesh.get_vertices()
-	for i in navigation_mesh.get_polygon_count():
+	var points := _low_mesh.get_vertices()
+	for i in _low_mesh.get_polygon_count():
 		var polygon := PackedVector3Array()
-		for index in navigation_mesh.get_polygon(i):
+		for index in _low_mesh.get_polygon(i):
 			polygon.append(points[index])
 		result.append(polygon)
 	return result
@@ -206,20 +248,34 @@ static func polygon_size(polygon: PackedVector3Array) -> float:
 
 ## The walkable spot closest to [param point].
 func nearest(point: Vector3) -> Vector3:
-	return NavigationServer3D.map_get_closest_point(get_navigation_map(), point)
+	return NavigationServer3D.map_get_closest_point(_low_map, point)
 
 
-## The way to [param to], or as close to it as possible.
+## The way to [param to], or as close to it as possible. Upright, unless only crouching or shoving
+## doors shut gets him there, or saves him a long detour.
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
-	return NavigationServer3D.map_get_path(get_navigation_map(), from, to, true)
+	var low := _low_path(from, to)
+	var start := NavigationServer3D.map_get_closest_point(get_navigation_map(), from)
+	var off := Vector2(start.x - from.x, start.z - from.z).length()
+	if off > 1.0 or absf(start.y - from.y) > 0.8 or length(_low_path(from, start)) > off * 1.3 + 0.5:
+		return low  # He is in a low passage right now.
+	var upright := NavigationServer3D.map_get_path(get_navigation_map(), from, to, true)
+	if low.is_empty() or (not upright.is_empty() and upright[-1].distance_to(low[-1]) < 0.4
+			and length(upright) < length(low) * DETOUR + DETOUR_EXTRA):
+		return upright
+	return low
 
 
-## Whether [param to] can be walked to, rather than only getting close.
+func _low_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(_low_map, from, to, true)
+
+
+## Whether he can get to [param to] in any way, rather than only close to it.
 func can_reach(from: Vector3, to: Vector3) -> bool:
 	var goal := nearest(to)
 	if Vector2(goal.x - to.x, goal.z - to.z).length() > 1.0 or absf(goal.y - to.y) > 1.2:
 		return false
-	var way := path(from, goal)
+	var way := _low_path(from, goal)
 	return not way.is_empty() and way[-1].distance_to(goal) < 0.4
 
 

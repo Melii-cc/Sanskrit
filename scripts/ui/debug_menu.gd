@@ -133,6 +133,15 @@ func _tile_rect(tile: int) -> Rect2:
 	return Rect2(at, rect.size / _grid.block_size * _block - Vector2.ONE)
 
 
+## Counted from the one at height 0, like people do.
+func _floor_name(level: int) -> String:
+	var ground := 0
+	for i in _grid.floors.size():
+		if absf(_grid.floors[i]) < absf(_grid.floors[ground]):
+			ground = i
+	return "Floor %d" % (level - ground) if level >= ground else "Underground"
+
+
 # --- Drawing -----------------------------------------------------------------
 
 func _draw_map() -> void:
@@ -146,7 +155,7 @@ func _draw_map() -> void:
 		bottom = maxf(bottom, CORNER.y + size.y)
 		_map.draw_rect(Rect2(_corners[level] - Vector2(10, 34), size + Vector2(20, 44)),
 				Color(0, 0, 0, 0.75))
-		_write(font, _corners[level] - Vector2(0, 12), "Floor %d" % level, 13)
+		_write(font, _corners[level] - Vector2(0, 12), _floor_name(level), 13)
 	_map.draw_rect(Rect2(6, bottom + 12.0, 460, 84), Color(0, 0, 0, 0.75))
 
 	for i in _grid.percent.size():

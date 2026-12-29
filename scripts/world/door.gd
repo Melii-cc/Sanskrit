@@ -7,6 +7,8 @@ extends Node3D
 signal unlocked
 
 const OPEN_ANGLE := 90.0
+## Tiles that the enemy hears doors from, however loud they are.
+const HEARD_FROM := 4
 const BODY_LAYERS := 2 | 16  ## The player and the enemy.
 const WIDE := 65.0  ## Degrees from which there is room to walk through.
 const KEYHOLE := Vector3(0.9, 0.95, 0.0)
@@ -62,7 +64,7 @@ func toggle(from: Vector3, quietly := false) -> void:
 	_loudness = 0.2 if quietly else 0.55
 	_target = OPEN_ANGLE * _side_of(from) if is_closed() else 0.0
 	_turn_handle()
-	Sounds.play(&"creak", handle_point(from), _loudness * 0.8)
+	Sounds.play(&"creak", handle_point(from), _loudness * 0.8, true, HEARD_FROM)
 
 
 func is_wide_open() -> bool:
@@ -90,6 +92,20 @@ func push_open(from: Vector3) -> void:
 	_target = way
 	_turn_handle()
 	Sounds.play(&"creak", handle_point(from), 0.45, false)
+
+
+## The enemy shoves the door shut, because it stands in his way.
+func push_shut() -> void:
+	if is_zero_approx(_target):
+		return
+	_by_player = false
+	_speed = swing_speed * 1.3
+	_loudness = 0.6
+	_target = 0.0
+
+
+func is_closing() -> bool:
+	return is_zero_approx(_target) and not is_zero_approx(angle)
 
 
 ## Puts it back to how it was, without a sound.
@@ -165,7 +181,7 @@ func gap_interest() -> float:
 func rattle(quietly := false) -> void:
 	if _rattle and _rattle.is_running():
 		return
-	Sounds.play(&"rattle", to_global(HANDLE), 0.25 if quietly else 0.6)
+	Sounds.play(&"rattle", to_global(HANDLE), 0.25 if quietly else 0.6, true, HEARD_FROM)
 	_rattle = create_tween()
 	for i in 6:
 		var side := 1.0 if i % 2 == 0 else -1.0
@@ -196,7 +212,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_set_angle(next)
 	if is_zero_approx(angle):
-		Sounds.play(&"shut", to_global(HANDLE), _loudness, _by_player)
+		Sounds.play(&"shut", to_global(HANDLE), _loudness, _by_player, HEARD_FROM)
 
 
 func _set_angle(value: float) -> void:

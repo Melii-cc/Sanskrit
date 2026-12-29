@@ -16,7 +16,8 @@ const FADE := 1.0 / 3.0  ## Per second, for every tile further than two away.
 const NOISE_DOUBT := 50.0
 const UNRELATED := 99
 const FLOOR_TIME := 35.0  ## After this long on one floor, the others are twice as interesting, and so on.
-const FLOOR_MIN_AREA := 8.0  ## Square metres. Smaller surfaces are furniture, not floors.
+const FLOOR_WORTH := 30.0  ## Floors with fewer tiles than this are less interesting.
+const FLOOR_MIN_AREA := 6.0  ## Square metres. Smaller surfaces are furniture, not floors.
 const FLOOR_GAP := 0.6  ## Height between surfaces that makes them different floors.
 const FLOOR_REACH := 0.8  ## Points this far below a floor still count as being on it.
 
@@ -52,15 +53,17 @@ func _ready() -> void:
 
 
 ## Finds out which tiles can be reached from [param from], and which have a wall in between.
-## Lays the tiles first if there are none yet.
-func survey(walkable: Walkable, from: Vector3) -> void:
+## Lays the tiles first if there are none yet. Unless this is [param urgent], nothing happens while the
+## same doors are locked as last time.
+func survey(walkable: Walkable, from: Vector3, urgent := false) -> void:
 	_walkable = walkable
 	if places.is_empty():
 		_measure_level()
 		_make_tiles()
-	elif _known_locks == walkable.locks:
+	elif _known_locks == walkable.locks and not urgent:
 		return  # Opening and closing doors doesn't change where he can get.
 	_known_locks = walkable.locks
+	from = walkable.nearest(from)
 	for i in places.size():
 		reachable[i] = 1 if _is_inside(i, _spots[i]) and walkable.can_reach(from, _spots[i]) else 0
 	_open.clear()
@@ -211,6 +214,12 @@ func _find_open_sides(tile: int) -> void:
 
 # --- Tiles -------------------------------------------------------------------
 
+## Whether he believes that he can't get to where he is standing.
+func is_mistaken(here: Vector3) -> bool:
+	var tile := tile_at(here)
+	return tile >= 0 and not reachable[tile]
+
+
 ## The highest floor that is not above [param height].
 func _floor_at(height: float) -> int:
 	var level := 0
@@ -335,12 +344,16 @@ func forget(tile: int) -> void:
 func most_doubtful(from: Vector3) -> int:
 	var here := tile_at(from)
 	var choices: Array[Vector2] = []  # Score and tile.
+	var sizes := {}  # How much there is to see on each floor, up to 1.
+	for i in places.size():
+		if reachable[i]:
+			sizes[floor_of(places[i])] = minf(sizes.get(floor_of(places[i]), 0.0) + 1.0 / FLOOR_WORTH, 1.0)
 	for i in percent.size():
 		if reachable[i] and i != here:
 			# A little chance keeps the route from repeating.
 			var score := (FULL - percent[i] + 3.0) * randf_range(0.8, 1.2)
 			if floor_of(places[i]) != _floor:
-				score *= 1.0 + _floor_time / FLOOR_TIME
+				score *= 1.0 + _floor_time / FLOOR_TIME * sizes[floor_of(places[i])]
 			choices.append(Vector2(score / (from.distance_to(_spots[i]) + 5.0), i))
 	choices.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x > b.x)
 	# Walls can make a close tile a long walk, so the best few are measured properly.

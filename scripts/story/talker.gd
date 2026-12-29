@@ -20,15 +20,12 @@ const LURE_DELAY := 5.0  ## Seconds after a talk until the enemy gets curious.
 var _time := randf() * 10.0
 var fate := Fate.ALIVE
 var has_talked := false
-var lift := 0.0  ## How far up the enemy holds him, from 0 to 1,
-var near := 0.0  ## and how close to his mouth.
 
 var _holder: Node3D  ## The enemy, once he has got hold of him.
 var _lure := INF
 var _fear := 0.0
 var _threat := Vector3.ZERO
 var _parts: Array = []  ## What is left to eat, in that order.
-var _rest: Array[Vector3] = []  ## Where the pieces of the next part belong while they are pulled at.
 var _step := 0.0  ## How much he is stepping around, from 0 to 1.
 
 @onready var _body: Node3D = $Model
@@ -141,7 +138,7 @@ func seize(holder: Node3D) -> void:
 ## Hangs in the enemy's hands, face to face with him, and kicks.
 func _struggle(delta: float) -> void:
 	var speed := minf(delta * 9.0, 1.0)
-	var goal := _holder.to_global(Vector3(0.0, 0.25 + lift * 0.38, -0.8 - lift * 0.05 + near * 0.38))
+	var goal := _holder.to_global(Vector3(0.0, 0.32, -0.82))
 	_body.global_position = _body.global_position.lerp(goal, speed)
 	var facing := _holder.global_rotation.y + PI
 	_body.global_rotation.y = lerp_angle(_body.global_rotation.y, facing, speed)
@@ -180,8 +177,6 @@ func die() -> void:
 		Ketchup.burst(self, middle + Vector3.UP * 0.2, 24)
 		Sounds.play(&"step", middle, 0.8, false))
 	for part: Array in _parts:
-		if part[0] == _legs[0] or part[0] == _legs[1]:
-			create_tween().tween_property(part[0], "rotation:z", randf_range(-0.35, 0.35), 0.5)
 		create_tween().tween_property(part[0], "rotation:x", randf_range(-0.2, 0.2), 0.5)
 
 
@@ -203,30 +198,18 @@ func _lose_hat(to: Vector3) -> void:
 	hat.create_tween().tween_property(hat, "global_rotation", Vector3(0.0, 5.4, 0.0), 0.7)
 
 
-## The enemy pulls at the next part. [param amount] runs up to 1, when it is about to come off.
-func strain(towards: Vector3, amount: float) -> void:
-	var part: Array = _parts[0]
-	if _rest.is_empty():
-		for piece: Node3D in part:
-			_rest.append(piece.global_position)
-	for i in part.size():
-		var way := (towards - _rest[i]).limit_length(0.3)
-		part[i].global_position = _rest[i] + way * amount + Vector3(sin(_time * 61.0), 0.0, sin(_time * 53.0)) * 0.012 * amount
-
-
-## A part comes off. Returns it, for the enemy to eat. Without any parts left, that was him.
-func tear_off() -> Node3D:
+## The enemy takes a bite. Returns false once there is nothing left.
+func lose_part() -> bool:
 	var part: Array = _parts.pop_front()
-	_rest.clear()
-	var morsel := Node3D.new()
-	add_child(morsel)
-	morsel.global_position = part[0].global_position
-	Ketchup.burst(self, morsel.global_position, 34, 3.4)
+	Ketchup.burst(self, part[0].global_position + Vector3.UP * 0.1, 26)
 	for piece: Node3D in part:
-		piece.reparent(morsel)
-	if _parts.is_empty():
-		fate = Fate.EATEN
-	return morsel
+		var shrink := create_tween()
+		shrink.tween_property(piece, "scale", Vector3.ONE * 0.05, 0.12)
+		shrink.tween_callback(piece.hide)
+	if not _parts.is_empty():
+		return true
+	fate = Fate.EATEN
+	return false
 
 
 ## He is not here any more, and has not been for a while.

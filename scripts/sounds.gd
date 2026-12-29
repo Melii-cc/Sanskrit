@@ -10,6 +10,9 @@ const AMBIENCE_DB := -20.0
 ## The player made a sound. Loudness runs from 0 (silent) to 1 (heard everywhere nearby).
 signal noise_made(position: Vector3, loudness: float)
 
+## While noise_made is emitted: how many tiles the enemy hears it from, or 0 to go by its loudness.
+var heard_from := 0
+
 
 func _ready() -> void:
 	_loop(&"music", &"Music", MUSIC_DB)
@@ -31,10 +34,13 @@ func _loop(sound: StringName, bus: StringName, volume_db: float) -> void:
 
 
 ## Plays res://assets/sounds/<name>.wav at a point in the world. The enemy's own sounds pass
-## false for [param by_player], so that he doesn't hunt himself.
-func play(sound: StringName, at: Vector3, loudness: float, by_player := true) -> void:
+## false for [param by_player], so that he doesn't hunt himself. [param tiles] limits how far away he
+## hears it.
+func play(sound: StringName, at: Vector3, loudness: float, by_player := true, tiles := 0) -> void:
 	if by_player:
+		heard_from = tiles
 		noise_made.emit(at, loudness)
+		heard_from = 0
 	var player := AudioStreamPlayer3D.new()
 	player.stream = load("res://assets/sounds/%s.wav" % sound)
 	player.volume_db = linear_to_db(clampf(loudness, 0.03, 1.0)) + VOLUME_DB

@@ -18,6 +18,7 @@ enum State {
 enum Health { NORMAL, HURT, BROKEN }  ## One more hit after broken is death.
 
 const SOLID_MASK := 1 | 4  ## World + interactables (doors, glass, ladders).
+const ENEMY_MASK := 16
 const LOOK_MASK := SOLID_MASK | 8  ## Also sees items, which never block movement.
 
 const RADIUS := 0.3
@@ -749,9 +750,12 @@ func _shoot() -> void:
 	var side := _camera.global_basis.x * stray.x + _camera.global_basis.y * stray.y
 	var direction := (aimed + side).normalized()
 	var from := _camera.global_position
-	var hit := _ray(from, from + direction * SHOT_RANGE)
+	var hit := _ray(from, from + direction * SHOT_RANGE, SOLID_MASK | ENEMY_MASK)
 	_recoil += 0.06 if pistol.aiming else 0.09
 	if hit.is_empty():
+		return
+	if hit.collider is Stalker:
+		(hit.collider as Stalker).be_shot(global_position, hit.position)
 		return
 	# Attached to what it hit, so that holes in a door swing along with it.
 	var impact: Node3D = IMPACT.instantiate()
