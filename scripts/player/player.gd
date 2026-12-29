@@ -566,8 +566,8 @@ func _body_fits(feet: Vector3, height: float) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-func _ray(from: Vector3, to: Vector3, mask := SOLID_MASK) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, mask, [get_rid()])
+func _ray(from: Vector3, to: Vector3, layers := SOLID_MASK) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, layers, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
