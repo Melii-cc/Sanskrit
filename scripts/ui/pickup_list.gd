@@ -73,19 +73,19 @@ func _draw() -> void:
 	for i in _entries.size():
 		var entry := _entries[-1 - i]
 		# Slides in from the side and out again.
-		var hidden := 1.0 - clampf(minf(entry.age, entry.life - entry.age) / SLIDE_TIME, 0.0, 1.0)
+		var tucked := 1.0 - clampf(minf(entry.age, entry.life - entry.age) / SLIDE_TIME, 0.0, 1.0)
 		var bob := roundf(sin(time * 4.0 + i) * 0.7)
 		var y := size.y - lift - (i + 1) * LINE_HEIGHT + bob
 		if entry.coins > 0:
 			var text := "+%d" % entry.coins
 			var width := PixelText.line_width(text) + 9.0
-			var x := size.x - width + roundf(hidden * (width + 8.0))
+			var x := size.x - width + roundf(tucked * (width + 8.0))
 			PixelText.draw_line_at(self, text, Vector2(x, y), INK)
 			_draw_coin(Vector2(x + width - 7.0, y - 1.0))
 		else:
 			var hint_left := PixelText.line_width(entry.text) + 8.0
 			var width := hint_left + PixelText.line_width(HINT_TEXT)
-			var x := size.x - width + roundf(hidden * (width + 8.0))
+			var x := size.x - width + roundf(tucked * (width + 8.0))
 			PixelText.draw_line_at(self, entry.text, Vector2(x, y), INK)
 			PixelText.draw_line_at(self, HINT_TEXT, Vector2(x + hint_left, y), HINT)
 
