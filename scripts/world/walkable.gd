@@ -124,7 +124,7 @@ func _block(source: NavigationMeshSourceGeometryData3D, where: Transform3D, rect
 ## Whether the navigation map answers with this mesh already, and not with an older or empty one.
 func _is_in_use(mesh: NavigationMesh) -> bool:
 	var points := mesh.get_vertices()
-	for i in range(0, points.size(), maxi(points.size() / 8, 1)):
+	for i in range(0, points.size(), ceili(points.size() / 8.0)):
 		if nearest(points[i]).distance_to(points[i]) > CELL * 2.0:
 			return false
 	return true
