@@ -39,8 +39,8 @@ var _wraps: Array[Node3D] = []
 func _ready() -> void:
 	Viewmodel.prepare(self)
 	visible = false
-	for wrap in $Arm/Wraps.get_children():
-		_wraps.append(wrap)
+	for band in $Arm/Wraps.get_children():
+		_wraps.append(band)
 
 
 func start(item: ItemInfo) -> void:
@@ -55,8 +55,8 @@ func start(item: ItemInfo) -> void:
 	_syringe.visible = not with_bandage
 	_wound.visible = with_bandage
 	_spot.visible = false
-	for wrap in _wraps:
-		wrap.visible = false
+	for band in _wraps:
+		band.visible = false
 	_pose()
 
 
@@ -95,9 +95,9 @@ func _wrap_up() -> void:
 	var way := Vector3(0.0, cos(turn), sin(turn))
 	var tug := smoothstep(WRAP_END + 0.05, WRAP_END + 0.25, _time)
 	var away := smoothstep(WRAP_END + 0.3, WRAP_END + 0.65, _time)
-	var start := 1.0 - smoothstep(0.25, WRAP_START, _time)
+	var coming := 1.0 - smoothstep(0.25, WRAP_START, _time)
 	_hand.position = Vector3(along, 0.0, 0.0) + way * (0.105 + tug * 0.05) \
-			+ Vector3(0.25, -0.05, 0.2) * maxf(away, start)
+			+ Vector3(0.25, -0.05, 0.2) * maxf(away, coming)
 	_hand.rotation = Vector3(sin(turn) * 0.35, 0.0, 0.0)
 	_bandage.rotation.x = -turn * 2.0
 	_bandage.scale = Vector3.ONE * lerpf(1.0, 0.5, done)
