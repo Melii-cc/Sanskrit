@@ -12,6 +12,8 @@ const CHOSEN := Color(1.0, 0.83, 0.36)
 const NUDGE := 12.0  ## Pixels that a chosen entry moves to the side.
 const DOT := 6.0  ## Size of a pixel in the settings, the same as in the game.
 
+static var starts_with_credits := false  ## After the ending.
+
 var _entries: Array[Button] = []
 var _back := Callable()  ## What Esc does.
 var _time := 0.0
@@ -27,6 +29,7 @@ var _leaving := false
 @onready var _screen: SubViewport = $Screen
 @onready var _picture: TextureRect = $Settings
 @onready var _settings: PauseMenu = $Screen/PauseMenu
+@onready var _pointer: Control = $Pointer
 @onready var _tape: ShaderMaterial = ($Tape/Filter as ColorRect).material
 
 
@@ -34,20 +37,22 @@ func _ready() -> void:
 	get_tree().paused = false
 	RunSave.adopt_old_run()
 	Sounds.openness = 1.0
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Stage.arrived.connect(_show_mouse)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN  # There is a pointer made of big pixels instead.
 	$Corner/Version.text = "v" + str(ProjectSettings.get_setting("application/config/version"))
 	_picture.texture = _screen.get_texture()
 	_settings.closed.connect(_leave_settings)
 	_credits.finished.connect(_leave_credits)
 	get_viewport().size_changed.connect(_fit)
+	_pointer.draw.connect(func() -> void:
+		_pointer.draw_set_transform(Vector2.ZERO, 0.0, _picture.scale)
+		InventoryMenu.draw_cursor(_pointer, (get_local_mouse_position() / _picture.scale).floor()))
 	_fit()
 	_show_main()
-
-
-func _show_mouse() -> void:
-	if not _leaving:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if starts_with_credits:
+		starts_with_credits = false
+		_list.modulate.a = 0.0
+		_title.modulate.a = 0.0
+		_credits.start(true)
 
 
 func _fit() -> void:
@@ -58,6 +63,8 @@ func _fit() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_pointer.visible = not (_leaving or _settings.is_open or _credits.is_running)
+	_pointer.queue_redraw()
 	# The picture breathes a little, and follows the mouse the other way.
 	var mouse := (get_local_mouse_position() / size - Vector2(0.5, 0.5)).clampf(-0.5, 0.5)
 	_background.pivot_offset = _background.size * 0.5
@@ -196,7 +203,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step(1)
 	elif event.is_action_pressed("move_forward"):
 		_step(-1)
-	elif event.is_action_pressed("interact"):
+	elif event.is_action_pressed("interact") or event.is_action_pressed("flashlight"):
 		var chosen := get_viewport().gui_get_focus_owner() as Button
 		if chosen:
 			chosen.pressed.emit()
@@ -222,7 +229,7 @@ func _play(slot: int) -> void:
 		level = first_level
 	_leaving = true
 	_tear = 1.0
-	Sounds.play_flat(&"whoosh", 0.4, 0.5)
+	Sounds.play_flat(&"menu", 0.4, 0.7)
 	# Into the picture, while everything else gives way.
 	var leave := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	leave.tween_property(_background, "scale", Vector2.ONE * 1.7, 1.5)
@@ -232,7 +239,8 @@ func _play(slot: int) -> void:
 	for part: Control in [_list, _heading]:
 		leave.tween_property(part, "modulate:a", 0.0, 0.5)
 		leave.tween_property(part, "position:x", part.position.x + 60.0, 0.7)
-	Stage.go_to(level, 1.5, 2.2)
+	var is_new := RunSave.about(slot).is_empty()
+	Stage.go_to(level, 1.5, 2.2, "What is wrong with me?" if is_new else "")
 
 
 func _show_everything(shown: bool) -> void:
@@ -246,24 +254,20 @@ func _open_settings() -> void:
 	_show_everything(false)
 	_picture.visible = true
 	_settings.open_settings()
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN  # It draws its own.
 
 
 func _leave_settings() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_show_everything(true)
 	_focus(2)
 
 
 func _open_credits() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	_credits.start()
 	create_tween().tween_property(_list, "modulate:a", 0.0, 0.6)
 	create_tween().tween_property(_title, "modulate:a", 0.0, 0.6)
 
 
 func _leave_credits() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	create_tween().tween_property(_list, "modulate:a", 1.0, 0.4)
 	create_tween().tween_property(_title, "modulate:a", 1.0, 0.4)
 	_focus(3)

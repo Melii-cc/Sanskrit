@@ -64,7 +64,7 @@ func can_interact(_player: Player) -> bool:
 ## Without a wrench, there is not much to do.
 func interact(player: Player) -> void:
 	if not player.find_tool(ItemInfo.Tool.WRENCH):
-		Sounds.play(&"creak_short", global_position + Vector3.UP, 0.2)
+		Sounds.make_noise(global_position + Vector3.UP, 0.2)
 		player.read_text(HINT)
 
 
@@ -78,7 +78,7 @@ func unscrew(aim: Vector3, shoulder: Vector3, delta: float) -> void:
 	_progress[_current] = minf(_progress[_current] + delta / TURN_TIME, 1.0)
 	var share := _progress[_current]
 	if floori(share * TURNS) != before or before == 0 and share <= delta / TURN_TIME:
-		Sounds.play(&"creak_short", global_position + Vector3.UP, NOISE)
+		Sounds.make_noise(global_position + Vector3.UP, NOISE)
 	# A strong pull, then back for the next one.
 	var stroke := fposmod(share * TURNS, 1.0)
 	var pull := smoothstep(0.0, 0.7, stroke) * (1.0 - smoothstep(0.75, 1.0, stroke))
@@ -117,7 +117,7 @@ func _take_out(index: int) -> void:
 	drop.tween_property(screw, "global_position", Vector3(screw.global_position.x, floor_height,
 			screw.global_position.z) + global_basis.z * 0.15, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	drop.tween_callback(func() -> void:
-		Sounds.play(&"latch", screw.global_position, 0.12)
+		Sounds.make_noise(screw.global_position, 0.12)
 		screw.hide())
 	var board := index >> 1
 	if loose[board * 2] and loose[board * 2 + 1]:
@@ -133,7 +133,7 @@ func _drop_board(index: int) -> void:
 	var time := 0.22 + board.position.y * 0.2
 	fall.tween_property(board, "global_position", end, time)
 	fall.parallel().tween_property(board, "rotation", Vector3(PI * 0.5, board.rotation.y, board.rotation.z * 3.0), time)
-	fall.tween_callback(func() -> void: Sounds.play(&"shut", end, 0.45))
+	fall.tween_callback(func() -> void: Sounds.make_noise(end, 0.45))
 	if is_off():
 		collision_layer = 0
 		if _door:

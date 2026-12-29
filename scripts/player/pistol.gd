@@ -3,7 +3,7 @@ extends Node3D
 ## The pistol in the right hand: drawing, aiming, firing and reloading.
 ## Where the bullet goes is up to the player script.
 
-const MAGAZINE_SIZE := 3
+const MAGAZINE_SIZE := 2
 const HIP := Vector3(0.2, -0.2, -0.5)
 const AIM := Vector3(0.0, -0.079, -0.36)  ## Puts the sights in the middle of the view.
 const RELOADING := Vector3(0.1, -0.06, -0.52)  ## Held up, to see what the hands are doing.
@@ -109,13 +109,14 @@ func shoot() -> bool:
 		return false
 	_wait = SHOT_GAP
 	if loaded == 0:
-		Sounds.play(&"dry", global_position, 0.1)
+		Sounds.make_noise(global_position, 0.1)
 		return false
 	loaded -= 1
 	_kick = 1.0
 	_flash_left = FLASH_TIME
 	_flash.rotation.z = randf() * TAU
 	Sounds.play(&"shot", global_position, 1.0)
+	Sounds.play_flat(&"tinnitus", 0.5)
 	return true
 
 
@@ -123,24 +124,26 @@ func reload() -> void:
 	if not drawn or lowered or is_reloading or loaded == MAGAZINE_SIZE or reserve == 0:
 		return
 	is_reloading = true
-	Sounds.play(&"reload", global_position, 0.2)
 	_left_hand.visible = true
+	# The end keeps time with the sound: the magazine clicks in after 0.12 seconds of it, and the slide
+	# snaps back after 0.38.
 	_reload = create_tween().set_trans(Tween.TRANS_SINE)
-	_reload.tween_property(self, "_tilt", 1.0, 0.35)
-	_reload.tween_property(_magazine, "position:y", _magazine_rest.y - MAGAZINE_DROP, 0.4)
-	_reload.tween_interval(0.4)
-	# Fumbles it: the magazine hits the edge of the grip, slips, and goes in on the second try.
-	_reload.tween_property(_magazine, "position:y", _magazine_rest.y - 0.1, 0.35)
-	_reload.tween_property(_magazine, "position:y", _magazine_rest.y - 0.13, 0.15)
-	_reload.tween_property(_magazine, "position:y", _magazine_rest.y, 0.25)
+	_reload.tween_property(self, "_tilt", 1.0, 0.25)
+	_reload.tween_property(_magazine, "position:y", _magazine_rest.y - MAGAZINE_DROP, 0.25)
+	_reload.tween_interval(0.2)
+	_reload.tween_property(_magazine, "position:y", _magazine_rest.y - 0.1, 0.2)
+	_reload.tween_callback(func() -> void: Sounds.play(&"reload", global_position, 0.3))
+	_reload.tween_property(_magazine, "position:y", _magazine_rest.y, 0.12)
 	_reload.tween_callback(func() -> void:
 		var rounds := mini(MAGAZINE_SIZE - loaded, reserve)
 		loaded += rounds
 		reserve -= rounds
 		_left_hand.visible = false)
-	_reload.tween_property(_slide, "position:z", _slide_rest.z + 0.05, 0.25)
-	_reload.tween_property(_slide, "position:z", _slide_rest.z, 0.1)
-	_reload.tween_property(self, "_tilt", 0.0, 0.35)
+	_reload.tween_interval(0.06)
+	_reload.tween_property(_slide, "position:z", _slide_rest.z + 0.05, 0.16)
+	_reload.tween_property(_slide, "position:z", _slide_rest.z, 0.04)
+	_reload.tween_interval(0.08)
+	_reload.tween_property(self, "_tilt", 0.0, 0.3)
 	_reload.tween_callback(func() -> void: is_reloading = false)
 
 

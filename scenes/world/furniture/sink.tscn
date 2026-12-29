@@ -1,0 +1,107 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="enamel"]
+albedo_color = Color(0.78, 0.77, 0.72, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="water"]
+albedo_color = Color(0.1, 0.12, 0.1, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="metal"]
+albedo_color = Color(0.4, 0.42, 0.44, 1)
+metallic = 0.5
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="rust"]
+albedo_color = Color(0.4, 0.2, 0.1, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("enamel")
+size = Vector3(0.56, 0.16, 0.44)
+
+[sub_resource type="BoxMesh" id="mesh2"]
+material = SubResource("water")
+size = Vector3(0.42, 0.02, 0.3)
+
+[sub_resource type="CylinderMesh" id="mesh3"]
+material = SubResource("enamel")
+top_radius = 0.07
+bottom_radius = 0.1
+height = 0.72
+radial_segments = 10
+rings = 1
+
+[sub_resource type="BoxMesh" id="mesh4"]
+material = SubResource("metal")
+size = Vector3(0.56, 0.5, 0.03)
+
+[sub_resource type="BoxMesh" id="mesh5"]
+material = SubResource("rust")
+size = Vector3(0.6, 0.03, 0.05)
+
+[sub_resource type="CylinderMesh" id="mesh6"]
+material = SubResource("metal")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.14
+radial_segments = 10
+rings = 1
+
+[sub_resource type="BoxMesh" id="mesh7"]
+material = SubResource("metal")
+size = Vector3(0.03, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="mesh8"]
+material = SubResource("metal")
+size = Vector3(0.05, 0.03, 0.03)
+
+[sub_resource type="BoxMesh" id="mesh9"]
+material = SubResource("metal")
+size = Vector3(0.05, 0.03, 0.03)
+
+[sub_resource type="BoxShape3D" id="shape1"]
+size = Vector3(0.56, 0.9, 0.46)
+
+[node name="Sink" type="StaticBody3D"]
+
+[node name="Part1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0.02)
+mesh = SubResource("mesh1")
+
+[node name="Part2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.876, 0.04)
+mesh = SubResource("mesh2")
+
+[node name="Part3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, -0.02)
+mesh = SubResource("mesh3")
+
+[node name="Part4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, -0.2)
+mesh = SubResource("mesh4")
+
+[node name="Part5" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, -0.19)
+mesh = SubResource("mesh5")
+
+[node name="Part6" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.94, -0.14)
+mesh = SubResource("mesh6")
+
+[node name="Part7" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.09)
+mesh = SubResource("mesh7")
+
+[node name="Part8" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.91, -0.14)
+mesh = SubResource("mesh8")
+
+[node name="Part9" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.91, -0.14)
+mesh = SubResource("mesh9")
+
+[node name="Collision1" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+shape = SubResource("shape1")

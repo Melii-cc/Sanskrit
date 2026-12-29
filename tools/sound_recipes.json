@@ -20,5 +20,41 @@
 	"random sound to play when inside2.mp3": {"name": "inside_b", "mode": "single", "floor": 50},
 	"random sound to play when inside3.mp3": {"name": "inside_c", "mode": "single", "from": 2.4, "floor": 55},
 	"random sound to play when inside rare.mp3": {"name": "inside_rare", "mode": "single", "floor": 50},
-	"outside ambience.mp3": {"name": "outside", "mode": "loop", "out": "assets/loops", "blend": 2.0, "loudness": -20}
+	"outside ambience.mp3": {"name": "outside", "mode": "loop", "out": "assets/loops", "blend": 2.0, "loudness": -20},
+	"wind ambience when on the roof.mp3": {"name": "roof_wind", "mode": "loop", "out": "assets/loops", "blend": 2.0, "loudness": -20, "floor": 60},
+	"light hum ambience when inside. gets louders when near lights so make the lights the output of this sound.mp3":
+		{"name": "light_hum", "mode": "loop", "out": "assets/loops", "blend": 1.0, "length": 20, "loudness": -20, "floor": 60},
+	"light flicker.mp3": {"name": "light_flicker", "gap": 0.6, "rise": 10, "floor": 26, "longest": 0.5, "from": 1.0, "loudness": -18},
+	"lantern ambient. make really quiet and the loud parts a bit quieter.mp3":
+		{"name": "lantern_burn", "mode": "loop", "out": "assets/loops", "blend": 1.5, "length": 25, "flatten": 0.5, "loudness": -24, "floor": 60},
+	"lantern turn on light.mp3": {"name": "lantern_on", "mode": "single"},
+	"fire off.mp3": {"name": "fire_off", "mode": "single"},
+	"flashlight on.mp3": {"name": "flashlight_on", "mode": "single", "floor": 26},
+	"flashlight off.mp3": {"name": "flashlight_off", "mode": "single", "floor": 26},
+	"climbing ladder.mp3": {"name": "rung", "keep": 12, "gap": 0.4, "rise": 9, "longest": 0.5},
+	"picking up map.mp3": {"name": "pickup_map", "mode": "single", "to": 2.9, "floor": 38},
+	"metal pick up sound (for metal items).mp3": {"name": "pickup_metal", "mode": "single", "floor": 40},
+	"collect coin.mp3": {"name": "coins", "mode": "single", "floor": 45},
+	"menu switch sounds. everywhere where you used the swoosh sound. like opening the settings menu or tab..mp3":
+		{"name": "menu", "mode": "single", "floor": 36},
+	"injecting syringe ofc only use one of the sounds not all of them.mp3":
+		{"name": "inject", "mode": "single", "from": 0.72, "to": 2.05, "floor": 40, "fade_out": 0.25},
+	"locker open and close. this has both. at the start it opens at the end it closes. do not use the sounds inbetween.mp3": [
+		{"name": "locker_open", "mode": "single", "to": 2.4, "floor": 40},
+		{"name": "locker_close", "mode": "single", "from": 6.2, "floor": 40}
+	],
+	"heartbeat when in locker and he is near you..mp3": {"name": "heartbeat", "mode": "single", "from": 4.33, "to": 4.98, "floor": 26, "fade_out": 0.08, "loudness": -14},
+	"breathing slowly for when hitting the skillcheck in the locker.mp3":
+		{"name": "breath_quiet", "mode": "parts", "keep": 12, "floor": 40, "fade_in": 0.15, "fade_out": 0.3, "loudness": -26},
+	"heard breath for when failing skill check in locker. only play one breath when failing. one of the first 3 the last ones suck.mp3":
+		{"name": "breath_loud", "gap": 0.8, "rise": 9, "from": 0.35, "to": 3.8, "floor": 30},
+	"gun shot.mp3": {"name": "shot", "mode": "single", "floor": 45, "loudness": -12, "fade_out": 0.3},
+	"pistol reload if needed adjust the animation to fit the sound.mp3": {"name": "reload", "mode": "single", "floor": 40},
+	"tinnitus after shooting the gun. shorten it to like 2 seconds and let it fade out.mp3":
+		{"name": "tinnitus", "mode": "single", "longest": 2.2, "fade_in": 0.08, "fade_out": 1.7, "loudness": -24},
+	"somehow make this work for putting on and off the hat. if its bad just make no sound for it.mp3": {"name": "hat", "gap": 0.9, "rise": 12, "floor": 30, "longest": 0.8},
+	"monster pushing off roof in end cutscene.mp3": {"name": "push", "mode": "single", "floor": 45, "loudness": -12},
+	"man falling down cutscene end when falling off building abrupt end when hitting ground.mp3":
+		{"name": "falling", "mode": "single", "floor": 40, "fade_out": 0.01},
+	"ground impact end cutscene.mp3": {"name": "impact", "mode": "single", "floor": 45, "loudness": -11}
 }

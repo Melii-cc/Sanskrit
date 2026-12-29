@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Autoloaded as "Stage". Changes between the main menu and levels: the picture fades to black, a
 ## loading screen shows up, and then it fades into the new scene.
 
-const TITLE := "scary game 3d"  ## Of the window.
+const TITLE := "Sanskrit"  ## Of the window.
 const MAIN_MENU := "res://scenes/ui/main_menu.tscn"
 const LEAST_TIME := 1.8  ## Seconds that the bar takes at the very least. Any less is only a flicker.
 const SETTLE_FRAMES := 40  ## Shown behind the loading screen, so that nobody sees the first few stutter.
@@ -13,6 +13,7 @@ var is_busy := false
 
 @onready var _black: ColorRect = $Black
 @onready var _loading: LoadingScreen = $Loading
+@onready var _thought: Thought = $Thought
 
 
 func _ready() -> void:
@@ -20,7 +21,9 @@ func _ready() -> void:
 	visible = false
 
 
-func go_to(scene: String, fade_out := 0.8, fade_in := 1.4) -> void:
+## [param words] have to be read before the new scene shows up. Without [param shows_loading], it stays
+## black in between.
+func go_to(scene: String, fade_out := 0.8, fade_in := 1.4, words := "", shows_loading := true) -> void:
 	if is_busy:
 		return
 	is_busy = true
@@ -31,11 +34,12 @@ func go_to(scene: String, fade_out := 0.8, fade_in := 1.4) -> void:
 	_loading.progress = 0.0
 	await _fade(_black, 1.0, fade_out)
 	ResourceLoader.load_threaded_request(scene)
-	await _fade(_loading, 1.0, 0.3)
+	if shows_loading:
+		await _fade(_loading, 1.0, 0.3)
 	var time := 0.0
 	var loaded: Array[float] = [0.0]
 	var status := ResourceLoader.THREAD_LOAD_IN_PROGRESS
-	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or time < LEAST_TIME:
+	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (shows_loading and time < LEAST_TIME):
 		await get_tree().process_frame
 		time += get_process_delta_time()
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -49,7 +53,15 @@ func go_to(scene: String, fade_out := 0.8, fade_in := 1.4) -> void:
 	for i in SETTLE_FRAMES:
 		await get_tree().process_frame
 		_loading.progress = lerpf(0.9, 1.0, (i + 1.0) / SETTLE_FRAMES)
-	await _fade(_loading, 0.0, 0.35)
+	if shows_loading:
+		await _fade(_loading, 0.0, 0.35)
+	if words:
+		get_tree().paused = true
+		await _thought.show_words(words)
+		# The key that ended it must not count in the game as well.
+		for i in 3:
+			await get_tree().process_frame
+		get_tree().paused = false
 	is_busy = false
 	arrived.emit()
 	await _fade(_black, 0.0, fade_in)

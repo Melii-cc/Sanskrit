@@ -31,6 +31,7 @@ var _backdrop_tween: Tween
 @onready var _corner: PixelText = $Screen/CornerText
 @onready var _ammo: AmmoBlocks = $Screen/Ammo
 @onready var _keys: HBoxContainer = $Screen/Keys
+@onready var mask: MaskView = $Screen/MaskView
 @onready var _meter: SoundMeter = $Screen/SoundMeter
 @onready var pickups: PickupList = $Screen/Pickups
 @onready var dialog: DialogBox = $Screen/Dialog

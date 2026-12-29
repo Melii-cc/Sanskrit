@@ -12,7 +12,8 @@ enum State {
 	HIDE,  ## Inside a locker.
 	TALK,
 	MENU,
-	HEAL,  ## Both hands are busy with a bandage, a syringe or a hat.
+	HEAL,  ## Both hands are busy with a bandage, a syringe, a hat or a mask.
+	ENDING,  ## A cutscene moves the player.
 }
 
 enum Health { NORMAL, HURT, BROKEN }  ## One more hit after broken is death.
@@ -34,6 +35,9 @@ const DOOR_LEAN_ROOM := 0.2  ## Space kept between the face and whatever is in f
 const BROKEN_PACE := 0.4  ## Share of the normal speed that is left when broken.
 const RUSH_PACE := 2.3  ## How much faster panic makes the player after a hit from the enemy,
 const RUSH_TIME := 4.0  ## and for how many seconds.
+const STAB_PACE := 1.3  ## The same after a stab.
+const STAB_PACE_TIME := 2.0
+const POSE_TIME := 0.5  ## Seconds of doing nothing until the player could be a mannequin.
 const MERCY_TIME := 0.8  ## Nothing can hurt the player again this soon after a hit.
 
 const WALK_STRIDE := 1.05  ## Metres per footstep.
@@ -86,6 +90,9 @@ var _shake_time := 0.0
 var is_using_menu := false  ## The mouse belongs to a menu, so it neither aims nor shoots.
 var _mercy := 0.0
 var _rush := 0.0
+var _after_stab := 0.0
+var _still := 0.0  ## Seconds since the player last did anything but look around.
+var mask: ItemInfo  ## The one on the player's face, or null.
 var _move_tween: Tween  ## The scripted move that is playing.
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _focus: Object
@@ -117,6 +124,7 @@ var _peek_tween: Tween
 @onready var pistol: Pistol = $Head/Camera/Pistol
 @onready var _treatment: Treatment = $Head/Camera/Treatment
 @onready var _hat: WornHat = $Head/Camera/WornHat
+@onready var _mask: WornMask = $Head/Camera/WornMask
 @onready var _run: RunSave = $RunSave
 @onready var _knife: KnifeArm = $Head/Camera/KnifeArm
 @onready var _surroundings: Surroundings = $Surroundings
@@ -135,7 +143,7 @@ func _ready() -> void:
 	_dress_filter()
 	Settings.changed.connect(_dress_filter)
 	_hud.track_breathing(breathing)
-	_hud.smashed.connect(func() -> void: Sounds.play(&"shatter", global_position, 1.0))
+	_hud.smashed.connect(func() -> void: Sounds.make_noise(global_position, 1.0))
 	_hud.dialog.closed.connect(_stop_talking)
 	_hud.menu.use_requested.connect(_use_item)
 	_hud.menu.closed.connect(_leave_menu)
@@ -146,6 +154,10 @@ func _ready() -> void:
 		Stage.go_to(Stage.MAIN_MENU))
 	_treatment.finished.connect(_finish_treatment)
 	_hat.finished.connect(func() -> void: state = State.WALK)
+	_mask.finished.connect(func() -> void:
+		mask = _mask.worn
+		_hud.mask.is_worn = mask != null
+		state = State.WALK)
 	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
 	# The rest of the level may not be ready yet.
 	_run.begin.call_deferred(self)
@@ -156,7 +168,7 @@ func _dress_filter() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state == State.DEAD:
+	if state in [State.DEAD, State.ENDING]:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		if state == State.TALK:
@@ -166,6 +178,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("inventory"):
 		_open_menu()
+		return
+	if event.is_action_pressed("map"):
+		_open_map()
 		return
 	# For testing, until there is something that attacks. Not part of the finished game.
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
@@ -187,6 +202,12 @@ func _physics_process(delta: float) -> void:
 		return
 	_mercy = maxf(_mercy - delta, 0.0)
 	_rush = maxf(_rush - delta, 0.0)
+	if state == State.WALK:
+		_after_stab = maxf(_after_stab - delta, 0.0)
+	if state == State.ENDING:
+		_update_hands()
+		_update_camera(delta)
+		return
 	_update_height(delta)
 	var started_in := state
 	match state:
@@ -212,6 +233,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_let_go_of_door()
 		_put_wrench_away()
+	_still = 0.0 if _is_doing_something() else _still + delta
 	_update_hands()
 	_update_camera(delta)
 	_update_prompt()
@@ -242,6 +264,22 @@ func is_out_of_sight() -> bool:
 	return state == State.DEAD or (state == State.HIDE and not _found)
 
 
+## With a mask on and without moving, the player looks like one of the mannequins.
+func poses_as_mannequin() -> bool:
+	return mask != null and _still >= POSE_TIME
+
+
+## Anything that no mannequin would do. Only turning the head goes unnoticed.
+func _is_doing_something() -> bool:
+	if state != State.WALK or Vector2(velocity.x, velocity.z).length() > 0.05 or not is_on_floor():
+		return true
+	for action: StringName in [&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"interact",
+			&"peek", &"flashlight", &"hide_item", &"weapon", &"reload", &"hit", &"aim"]:
+		if Input.is_action_pressed(action) and not (is_using_menu and action == &"hit"):
+			return true
+	return Input.is_action_just_pressed("crouch") or Input.is_action_just_released("crouch")
+
+
 ## The locker the player is in, or null.
 func hiding_place() -> Locker:
 	return _locker if state == State.HIDE else null
@@ -268,7 +306,7 @@ func hurt(by_monster := false) -> void:
 	_mercy = MERCY_TIME
 	shake(1.0)
 	Sounds.play(&"player_hit", global_position, 0.9, false)
-	Sounds.play(&"glass", global_position, 0.6)
+	Sounds.make_noise(global_position, 0.6)
 	if state == State.TALK:
 		_hud.dialog.close()
 	elif state == State.PEEK:
@@ -276,6 +314,7 @@ func hurt(by_monster := false) -> void:
 	elif state == State.HEAL:
 		_treatment.cancel()  # Nothing is used up.
 		_hat.cancel()
+		_mask.cancel()
 		state = State.WALK
 	if health == Health.BROKEN:
 		_die(by_monster)
@@ -287,6 +326,8 @@ func hurt(by_monster := false) -> void:
 func _pace() -> float:
 	if _rush > 0.0:
 		return RUSH_PACE  # Panic is stronger than any injury, until it wears off.
+	if _after_stab > 0.0:
+		return STAB_PACE
 	return BROKEN_PACE if health == Health.BROKEN else 1.0
 
 
@@ -320,6 +361,7 @@ func fight_back(enemy: Stalker) -> bool:
 	elif state == State.HEAL:
 		_treatment.cancel()
 		_hat.cancel()
+		_mask.cancel()
 		state = State.WALK
 	elif state == State.PEEK:
 		_stop_peeking()
@@ -327,9 +369,9 @@ func fight_back(enemy: Stalker) -> bool:
 		_face(enemy.global_position + Vector3.UP * 1.3)
 	elif state == State.HIDE:
 		_leave_locker()
-	Sounds.play(&"whoosh", global_position, 0.5, false)
 	_knife.stab(func() -> void:
 		shake(0.8)
+		_after_stab = STAB_PACE_TIME
 		enemy.be_stabbed(global_position))
 	return true
 
@@ -362,6 +404,22 @@ func _die(by_monster: bool) -> void:
 	velocity = Vector3.ZERO
 	_run.save_death()
 	_hud.fall_apart(by_monster)
+
+
+# --- The end -----------------------------------------------------------------
+
+## Hands the player over to a cutscene, for good. This run is won, so nothing of it is kept.
+## Returns where the eyes were.
+func begin_ending() -> Transform3D:
+	_let_go_of_door()
+	if _move_tween:
+		_move_tween.kill()
+	_run.erase()
+	state = State.ENDING
+	velocity = Vector3.ZERO
+	_hud.visible = false
+	_head.visible = false
+	return _camera.global_transform
 
 
 # --- Camera ------------------------------------------------------------------
@@ -428,9 +486,9 @@ func _look(motion: Vector2) -> void:
 		_head.rotation.x = clampf(_head.rotation.x, -HIDE_TURN.y, HIDE_TURN.y)
 
 
-func _look_ray(reach: float, mask := SOLID_MASK) -> Dictionary:
+func _look_ray(reach: float, layers := SOLID_MASK) -> Dictionary:
 	var from := _camera.global_position
-	return _ray(from, from - _camera.global_basis.z * reach, mask)
+	return _ray(from, from - _camera.global_basis.z * reach, layers)
 
 
 # --- Sound -------------------------------------------------------------------
@@ -539,9 +597,11 @@ func _mount_ladder(ladder: Ladder) -> void:
 	var highest := ladder.highest_step() - 0.05
 	var tween := _begin_scripted_move()
 	if y > highest + 0.4:
-		# From the top: hold the rails, step out over the edge, then lower onto the rungs.
-		_hands.hold_rails(ladder, ladder.height + 0.5)
+		# From the top: turn around while stepping out over the edge. Only then do the hands come up to
+		# the rails, or the arms would be seen from their open ends. Then lower onto the rungs.
 		tween.tween_property(self, "global_position", ladder.climb_point(ladder.height + 0.05), 0.75)
+		tween.tween_method(func(y_hands: float) -> void: _hands.hold_rails(ladder, y_hands),
+				ladder.height - 0.2, ladder.height + 0.5, 0.22)
 		tween.tween_property(self, "global_position", ladder.climb_point(highest), 0.8)
 	else:
 		tween.tween_property(self, "global_position",
@@ -580,6 +640,7 @@ func _climb_off_top() -> void:
 	var tween := _begin_scripted_move()
 	_hands.hold_rails(ladder, ladder.height + 0.5)
 	tween.tween_property(self, "global_position", ladder.climb_point(ladder.height + 0.05), 0.95)
+	tween.tween_callback(_hands.release)
 	tween.tween_property(self, "global_position", ladder.top_exit(), 0.6)
 	tween.tween_callback(_leave_ladder.bind(Vector3.ZERO))
 
@@ -597,7 +658,7 @@ func _leave_ladder(push: Vector3) -> void:
 func hide_in(locker: Locker) -> void:
 	_locker = locker
 	_found = false
-	_noise(&"creak_short", 0.25)
+	_noise(&"locker_open", 0.3)
 	locker.swing(true, 0.6)
 	var tween := _begin_scripted_move()
 	tween.tween_property(self, "global_position", locker.front_point(), 0.6)
@@ -606,10 +667,11 @@ func hide_in(locker: Locker) -> void:
 	var yaw := rotation.y + angle_difference(rotation.y, locker.global_rotation.y + PI)
 	tween.parallel().tween_property(self, "rotation:y", yaw, 0.9)
 	tween.parallel().tween_property(_head, "rotation:x", 0.0, 0.9)
-	tween.tween_callback(func() -> void: locker.swing(false, 0.5))
-	tween.tween_interval(0.5)
 	tween.tween_callback(func() -> void:
-		_noise(&"latch", 0.15)
+		_noise(&"locker_close", 0.25)
+		locker.swing(false, 0.7))
+	tween.tween_interval(0.7)
+	tween.tween_callback(func() -> void:
 		state = State.HIDE
 		breathing.start())
 
@@ -628,12 +690,13 @@ func _update_hiding() -> void:
 func _leave_locker() -> void:
 	var locker := _locker
 	breathing.stop()
-	_noise(&"creak_short", 0.25)
+	_noise(&"locker_open", 0.3)
 	locker.swing(true, 0.6)
 	var tween := _begin_scripted_move()
 	tween.tween_interval(0.45)
 	tween.tween_property(self, "global_position", locker.front_point(), 0.8)
 	tween.tween_callback(func() -> void:
+		_noise(&"locker_close", 0.2)
 		locker.swing(false, 0.7)
 		_locker = null
 		state = State.WALK)
@@ -719,7 +782,17 @@ func _open_menu() -> void:
 	if state != State.WALK or _door:
 		return
 	state = State.MENU
-	_hud.menu.open(_belongings(), coins, health, _last_item, _hat.is_worn)
+	_hud.menu.open(_belongings(), coins, health, _last_item, _hat.is_worn, mask)
+	_hud.pause(true)
+	Input.mouse_mode = mouse_mode()
+
+
+func _open_map() -> void:
+	var maps := items.filter(func(item: ItemInfo) -> bool: return item.is_map())
+	if state != State.WALK or _door or maps.is_empty():
+		return
+	state = State.MENU
+	_hud.menu.open_map(maps[-1])
 	_hud.pause(true)
 	Input.mouse_mode = mouse_mode()
 
@@ -757,6 +830,9 @@ func _use_item(item: ItemInfo) -> void:
 	if item.is_hat:
 		change_hat()
 		return
+	if item.mask > 0:
+		change_mask(item)
+		return
 	state = State.HEAL
 	_treated_with = item
 	_treatment.start(item)
@@ -773,6 +849,12 @@ func _finish_treatment() -> void:
 func change_hat() -> void:
 	state = State.HEAL
 	_hat.change()
+
+
+## Puts a mask on, or takes it off if it is the one the player wears.
+func change_mask(item: ItemInfo) -> void:
+	state = State.HEAL
+	_mask.change(null if item == mask else item)
 
 
 # --- Pistol ------------------------------------------------------------------
@@ -935,7 +1017,10 @@ func add_key(design: LockDesign) -> void:
 
 ## Something that shows up in the menu, such as a book or a bandage.
 func take_item(item: ItemInfo) -> void:
-	_noise(&"pickup", 0.15)
+	if item.pickup_sound():
+		_noise(item.pickup_sound(), 0.15)
+	else:
+		Sounds.make_noise(global_position, 0.05)
 	items.append(item)
 	_last_item = item
 	_hud.pickups.add_item(item.name)
@@ -949,12 +1034,12 @@ func take_coins(amount: int) -> void:
 
 ## Picks up a light and returns the one that has to be left behind, if any.
 func take_light(item: Equipment.Item) -> Equipment.Item:
-	_noise(&"pickup", 0.15)
+	_noise(&"pickup_metal", 0.2)
 	return equipment.take(item)
 
 
 func take_pistol() -> void:
-	_noise(&"pickup", 0.15)
+	_noise(&"pickup_metal", 0.2)
 	pistol.take()
 	# Goes straight into the hand, unless that would cost the player a lit lantern.
 	if not equipment.is_showing_lantern():
@@ -962,7 +1047,7 @@ func take_pistol() -> void:
 
 
 func take_magazine() -> void:
-	_noise(&"pickup", 0.15)
+	_noise(&"pickup_metal", 0.2)
 	pistol.add_magazine()
 
 
@@ -973,7 +1058,7 @@ func describe() -> Dictionary:
 	return {
 		"keys": keys.map(func(design: LockDesign) -> String: return design.resource_path),
 		"items": items.map(func(item: ItemInfo) -> Dictionary: return item.to_data()),
-		"coins": coins, "hat": _hat.is_worn, "light": equipment.item,
+		"coins": coins, "hat": _hat.is_worn, "mask": mask.resource_path if mask else "", "light": equipment.item,
 		"pistol": [pistol.owned, pistol.loaded, pistol.reserve],
 	}
 
@@ -988,11 +1073,16 @@ func restore(data: Dictionary, saved_health: int) -> void:
 			items.append(ItemInfo.from_data(item))
 	coins = data.get("coins", 0)
 	_hat.wear(data.get("hat", false))
+	for item in items:
+		if item.mask > 0 and item.resource_path == data.get("mask", ""):
+			mask = item
+			_mask.wear(item)
+			_hud.mask.is_worn = true
 	if data.get("light", Equipment.Item.NONE) != Equipment.Item.NONE:
 		equipment.take(data.light)
 	var gun: Array = data.get("pistol", [false, 0, 0])
 	pistol.owned = gun[0]
-	pistol.loaded = gun[1]
+	pistol.loaded = mini(gun[1], Pistol.MAGAZINE_SIZE)
 	pistol.reserve = gun[2]
 	health = clampi(saved_health, 0, Health.BROKEN) as Health
 	if health != Health.NORMAL:

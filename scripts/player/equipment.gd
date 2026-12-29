@@ -10,6 +10,7 @@ const FLASHLIGHT_HELD := Vector3(0.25, -0.2, -0.42)
 const FLASHLIGHT_LOWERED := Vector3(0.25, -0.65, -0.1)
 const LIGHT_OFFSET := Vector3(0.0, -0.1, 0.0)  ## The lantern light, measured from the hand.
 const FLAME_FRAMES := 14.0  ## The flame moves in steps, like everything in this style.
+const BURNING_DB := -27.0  ## How loud the flame is. Hardly at all.
 const GUTTER_TIME := 1.6  ## The flame sputters this long before it dies.
 
 ## The lantern dies by itself after a random time between these two, in seconds.
@@ -28,6 +29,7 @@ var _burn_left := 0.0
 var _time := 0.0
 var _last_spot := Vector3.ZERO
 var _flame_lean := Vector3.ZERO
+var _burning: AudioStreamPlayer
 
 @onready var _lantern: Node3D = $Lantern
 @onready var _lantern_light: OmniLight3D = $Lantern/Light
@@ -41,6 +43,11 @@ func _ready() -> void:
 	_beam.light_cull_mask &= ~Viewmodel.RENDER_LAYER
 	_lantern.position = LANTERN_LOWERED
 	_flashlight.position = FLASHLIGHT_LOWERED
+	_burning = AudioStreamPlayer.new()
+	_burning.stream = Sounds.loop_stream(&"lantern_burn")
+	_burning.volume_db = BURNING_DB
+	_burning.bus = &"SFX"
+	add_child(_burning)
 	_refresh()
 
 
@@ -127,7 +134,7 @@ func toggle_flashlight() -> void:
 	# Pressing the switch while it is hidden brings it out, switched on.
 	flashlight_on = not flashlight_on or not shown
 	shown = true
-	Sounds.play(&"click", global_position, 0.08)
+	Sounds.play(&"flashlight_on" if flashlight_on else &"flashlight_off", global_position, 0.16)
 	_refresh()
 
 
@@ -141,13 +148,13 @@ func light_lantern() -> void:
 	lantern_lit = true
 	shown = true
 	_burn_left = randf_range(burn_time_min, burn_time_max)
-	Sounds.play(&"ignite", global_position, 0.2)
+	Sounds.play(&"lantern_on", global_position, 0.25)
 	_refresh()
 
 
 func _put_out() -> void:
 	lantern_lit = false
-	Sounds.play(&"snuff", global_position, 0.1)
+	Sounds.play(&"fire_off", global_position, 0.18)
 	_refresh()
 
 
@@ -162,4 +169,6 @@ func _refresh() -> void:
 	_flashlight.visible = item == Item.FLASHLIGHT
 	_lantern_light.visible = lantern_lit
 	_flame.visible = lantern_lit
+	if lantern_lit != _burning.playing:
+		_burning.playing = lantern_lit
 	_beam.visible = flashlight_on and shown

@@ -1,6 +1,6 @@
 class_name LoadingScreen
 extends Control
-## A small symbol that spins in the bottom right corner, and a bar that grows from there to the middle.
+## A small symbol that spins in the bottom right corner, and a bar that grows towards it from the bottom left.
 
 const COLOR := Color(0.93, 0.91, 0.88)
 const ACCENT := Color(0.93, 0.2, 0.32)
@@ -34,9 +34,10 @@ func _draw() -> void:
 	draw_circle(middle, 2.6 + sin(_time * 5.0) * 0.5, ACCENT, true, -1.0, true)
 
 	var right := middle.x - SYMBOL - 18.0
-	var length := right - size.x * 0.5
+	var left := MARGIN.x
 	var y := roundf(middle.y - BAR_HEIGHT * 0.5)
-	draw_rect(Rect2(right - length, y, length, BAR_HEIGHT), Color(COLOR, 0.13))
-	draw_rect(Rect2(right - length * _shown, y, length * _shown, BAR_HEIGHT), COLOR)
+	var done := (right - left) * _shown
+	draw_rect(Rect2(left, y, right - left, BAR_HEIGHT), Color(COLOR, 0.13))
+	draw_rect(Rect2(left, y, done, BAR_HEIGHT), COLOR)
 	if _shown > 0.0:
-		draw_rect(Rect2(right - length * _shown, y - 1.0, 3.0, BAR_HEIGHT + 2.0), ACCENT)
+		draw_rect(Rect2(left + done - 3.0, y - 1.0, 3.0, BAR_HEIGHT + 2.0), ACCENT)

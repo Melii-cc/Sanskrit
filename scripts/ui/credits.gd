@@ -1,31 +1,16 @@
 class_name Credits
 extends Control
-## The credits roll by themselves, with the logos last. Esc ends them early.
-## All the names but the first are placeholders. Change them in ROLES, and the logos in
-## assets/ui/logo_1.png to logo_3.png.
+## The credits roll by themselves. Esc ends them early.
 
 signal finished
 
-const TITLE := "SCARY GAME 3D"
+const TITLE := "SANSKRIT"
 const UNDERTITLE := "The Lab"
-const ROLES := [
-	["A game by", ["Melii"]],
-	["Story", ["Edda Falkner", "Jonas Wick"]],
-	["Programming", ["Ruben Achterberg", "Mika Sorell"]],
-	["Level design", ["Tilda Brandt", "Oskar Nyholm"]],
-	["Art", ["Ines Calloway", "Piet van Dorn", "Hana Okabe"]],
-	["Animation", ["Lucian Marsh"]],
-	["Music", ["Vera Lindqvist", "The Hollow Choir"]],
-	["Sound", ["Theo Ravenscroft", "Nadja Pohl"]],
-	["Voices", ["Bruno Castell as the Stranger", "Nobody as It"]],
-	["Testing", ["Kim Ashdown", "Farid Nouri", "Greta Holm", "Sam Whitlock"]],
-	["Special thanks", ["Everyone who left the lights on", "The ketchup department"]],
-	["Made with", ["Godot Engine"]],
-]
 const SPEED := 62.0  ## Pixels per second.
 const FADE := 0.9
 const HOLD := 3.5  ## Seconds that the logos stay in the middle.
 const PINK := Color(0.93, 0.2, 0.32)
+const FAINT := Color(1.0, 1.0, 1.0, 0.5)
 const GOLD := Color(1.0, 0.83, 0.36)
 
 var is_running := false
@@ -33,14 +18,21 @@ var is_running := false
 var _hold := 0.0
 
 @onready var _roll: VBoxContainer = $Window/Roll
+@onready var _dark: ColorRect = $Dark
 @onready var _logos: Control = $Window/Roll/Logos
 
 
 func _ready() -> void:
 	visible = false
 	set_process(false)
-	var at := 0
-	for line: Array in _lines():
+	_add_lines([[TITLE, "Title", PINK, 90.0], [UNDERTITLE, "Name", GOLD, 34.0],
+			["Demo made by:", "Role", FAINT, 130.0], ["Melii", "Name", Color.WHITE, 40.0], ["", "Name", Color.WHITE, 90.0]], 0)
+	_add_lines([["Special thanks to", "Role", FAINT, 90.0], ["Marc", "Name", Color.WHITE, 40.0]], -1)
+
+
+## Text, style, color and height of each line. They go in front of the given child, or to the end.
+func _add_lines(lines: Array, at: int) -> void:
+	for line: Array in lines:
 		var label := Label.new()
 		label.text = line[0]
 		label.label_settings = (get_node("Styles/" + line[1]) as Label).label_settings
@@ -50,25 +42,17 @@ func _ready() -> void:
 		label.custom_minimum_size.y = line[3]
 		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		_roll.add_child(label)
-		_roll.move_child(label, at)
-		at += 1
+		if at >= 0:
+			_roll.move_child(label, at)
+			at += 1
 
 
-## Text, style, color and height of everything above the logos.
-func _lines() -> Array:
-	var lines := [[TITLE, "Title", PINK, 90.0], [UNDERTITLE, "Name", GOLD, 34.0]]
-	for role: Array in ROLES:
-		lines.append([role[0], "Role", Color(1.0, 1.0, 1.0, 0.5), 78.0])
-		for who: String in role[1]:
-			lines.append([who, "Name", Color.WHITE, 36.0])
-	lines.append(["", "Name", Color.WHITE, 120.0])
-	return lines
-
-
-func start() -> void:
+## Straight out of the dark if [param at_once].
+func start(at_once := false) -> void:
 	is_running = true
 	visible = true
-	modulate.a = 0.0
+	modulate.a = 1.0 if at_once else 0.0
+	_dark.color.a = 1.0 if at_once else 0.93
 	_hold = 0.0
 	_roll.position.y = size.y * 0.72
 	create_tween().tween_property(self, "modulate:a", 1.0, FADE)
@@ -88,7 +72,8 @@ func stop() -> void:
 
 
 func _process(delta: float) -> void:
-	var end := size.y * 0.5 - _logos.position.y - _logos.size.y * 0.5
+	# The logos and what is below them come to rest in the middle.
+	var end := size.y * 0.5 - (_logos.position.y + _roll.size.y) * 0.5
 	if _roll.position.y > end:
 		# Comes to rest softly.
 		_roll.position.y -= minf(SPEED, (_roll.position.y - end) * 1.5 + 6.0) * delta

@@ -35,6 +35,11 @@ him, a warning shows up in Godot's debugger.
   same ladder.
 - The longer he stays on one floor, the more he wants to look at the others.
 - Rooms behind locked doors are grey until the door is unlocked. The same goes for doors with boards in front.
+- If he sees the player but no way leads there, he goes at least 10 tiles away and comes back once. If there is still
+  no way, he leaves for good, all tiles within 5 of the player get 90% more, and he doesn't care for 45 seconds.
+- Somebody in a mask who stands still passes for a mannequin, once he has been patrolling for 10 seconds. Looking
+  around is fine. Walking, using anything or taking the mask off is not.
+- Whoever sits in a locker hears their heart when he is within 5 tiles, and faster within 2 (`scripts/player/heartbeat.gd`).
 - When he loses the player, he looks into the lockers right around the last place he saw them, whatever the percentages say.
 
 ## Settings
@@ -55,6 +60,8 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 | Hit: distance, `STRIKE_COOLDOWN`, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
 | Being stabbed: `STAB_TIME` (4 s, all in all) | `scripts/enemy/stalker.gd` |
 | When he shoves an open door shut instead of walking around: `DETOUR` | `scripts/world/walkable.gd` |
+| No way to the player: `LEAVE_TILES`, `TRUST_TILES`, `TRUST_GAIN`, `BORED_TIME` | `scripts/enemy/stalker.gd` |
+| Masks: `FOOLED_AFTER`, `STIR_RANGE`. How long to stand still: `POSE_TIME` in `scripts/player/player.gd` | `scripts/enemy/stalker.gd` |
 | Being shot: `FALL_TIME`, `DOWN_TIME` (6 s on the floor), `RISE_TIME` | `scripts/enemy/stalker.gd` |
 | Doors: `HEARD_FROM` (4 tiles) | `scripts/world/door.gd` |
 | Hearing: `HEARING` (3 tiles), `LOCKER_HEARING` (2 tiles), `LOUD` and `EARSHOT` for loud sounds | `scripts/enemy/stalker.gd` |

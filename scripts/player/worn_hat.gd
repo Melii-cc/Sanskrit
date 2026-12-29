@@ -67,7 +67,7 @@ func _physics_process(delta: float) -> void:
 	_pose(TIME - _time if is_worn else _time)
 	if _played < 2 and _time > [0.1, 1.75][_played]:
 		_played += 1
-		Sounds.play(&"cloth", global_position, 0.1)
+		Sounds.play(&"hat", global_position, 0.1)
 	if _time >= TIME:
 		wear(not is_worn)
 		finished.emit()

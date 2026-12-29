@@ -376,30 +376,43 @@ func close_to(around: Vector3, count: int) -> Array[int]:
 	return found.slice(0, count)
 
 
-## The tile next to [param around] with the shortest walk, leaving out [param tried]. Or -1.
-func closest_beside(around: Vector3, from: Vector3, tried: Array[int]) -> int:
+## Makes him surer about every tile within [param steps] of a point, on any floor.
+func trust(around: Vector3, steps: int, gain: float) -> void:
+	for i in percent.size():
+		if _columns_between(place_at(around), places[i]) <= steps:
+			percent[i] = minf(percent[i] + gain, FULL)
+
+
+## The closest tile that is at least [param steps] away from [param threat], or else the one furthest
+## from it. Or -1.
+func far_from(threat: Vector3, from: Vector3, steps: int) -> int:
+	var there := place_at(threat)
+	var best := -1
+	var best_score := -INF
+	for i in percent.size():
+		if reachable[i]:
+			var away := mini(_columns_between(there, places[i]), steps)
+			var score := away * 1000.0 - from.distance_to(_spots[i]) - randf() * 3.0
+			if score > best_score:
+				best = i
+				best_score = score
+	return best
+
+
+## Like steps_between(), but as if everything was on one floor.
+static func _columns_between(a: Vector3i, b: Vector3i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.z - b.z))
+
+
+## The tile next to [param around] with the shortest walk. Or -1.
+func closest_beside(around: Vector3, from: Vector3) -> int:
 	var best := -1
 	var best_length := INF
 	for i in _reachable_within(around, 1):
 		var length := walk_length(from, i)
-		if i not in tried and length < best_length:
+		if length < best_length:
 			best = i
 			best_length = length
-	return best
-
-
-## A tile [param steps] away, preferably far from [param threat]. Or -1.
-func step_back(from: Vector3, threat: Vector3, steps: int) -> int:
-	var best := -1
-	var best_score := -INF
-	for i in percent.size():
-		var off := absi(steps_between(places[i], place_at(from)) - steps)
-		if reachable[i] and off <= 2:
-			# The right number of tiles matters most.
-			var score := _spots[i].distance_to(threat) - off * 20.0 + randf() * 2.0
-			if score > best_score:
-				best = i
-				best_score = score
 	return best
 
 

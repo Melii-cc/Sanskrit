@@ -45,7 +45,7 @@ func open(title: String, texts: Array[String]) -> void:
 	is_open = true
 	visible = true
 	_write()
-	Sounds.play_flat(&"cloth", 0.3)
+	Sounds.play_flat(&"menu", 0.35)
 
 
 func close() -> void:
@@ -68,7 +68,6 @@ func turn(way: int) -> void:
 		return
 	_way = way
 	_turn = 0.0
-	Sounds.play_flat(&"page", 0.45, randf_range(0.92, 1.08))
 
 
 func _process(delta: float) -> void:
@@ -77,8 +76,6 @@ func _process(delta: float) -> void:
 	if is_open:
 		_rise = minf(_rise + delta, RISE_TIME)
 		if _rise == RISE_TIME:
-			if _opened == 0.0:
-				Sounds.play_flat(&"page", 0.35, 0.75)
 			_opened = minf(_opened + delta, OPEN_TIME)
 	else:
 		_opened = maxf(_opened - delta * 1.7, 0.0)

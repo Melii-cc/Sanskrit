@@ -70,7 +70,8 @@ func _breathe(quietly: bool) -> void:
 	_breathed = true
 	was_quiet = quietly
 	since_breath = 0.0
+	Sounds.make_noise(_body.global_position, QUIET_BREATH if quietly else LOUD_BREATH)
 	if quietly:
-		Sounds.play(&"breath_quiet", _body.global_position, QUIET_BREATH)
+		Sounds.play_flat(&"breath_quiet", 0.6)
 	else:
-		Sounds.play(&"breath_loud", _body.global_position, LOUD_BREATH)
+		Sounds.play_flat(&"breath_loud", 0.8)

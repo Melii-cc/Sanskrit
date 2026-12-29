@@ -67,7 +67,6 @@ func start() -> void:
 						randf_range(2.0, 8.0), randf_range(0.0, 1.5)))
 	for i in SPLINTERS:
 		_splinters.append(Vector4(randf(), randf(), randf_range(0.015, 0.06), randf() * TAU))
-	Sounds.play_flat(&"death", 1.0)
 
 
 func _process(delta: float) -> void:

@@ -78,7 +78,7 @@ var _time := 0.0
 func _ready() -> void:
 	visible = false
 	_pointer.draw.connect(func() -> void:
-		if is_open:
+		if is_open and page == Page.MAIN:
 			InventoryMenu.draw_cursor(_pointer, _cursor))
 
 
@@ -94,7 +94,7 @@ func open() -> void:
 	_shows_path = false
 	_sure = 0.0
 	_cursor = size * 0.5
-	Sounds.play_flat(&"cloth", 0.25, 1.1)
+	Sounds.play_flat(&"menu", 0.35, 1.1)
 
 
 ## For the main menu.
@@ -109,7 +109,7 @@ func open_settings() -> void:
 func close() -> void:
 	if is_open:
 		is_open = false
-		Sounds.play_flat(&"cloth", 0.2, 0.9)
+		Sounds.play_flat(&"menu", 0.35, 0.9)
 		closed.emit()
 
 
@@ -126,21 +126,29 @@ func rows() -> Array:
 func handle(event: InputEvent, cursor := Vector2.ZERO) -> void:
 	if event is InputEventMouse:
 		_cursor = cursor
+		if page == Page.SETTINGS:
+			return  # Only keys work there.
 	if event.is_action_pressed("ui_cancel") or _is_button(event, MOUSE_BUTTON_RIGHT):
 		_go_back()
-	elif event.is_action_pressed("inventory"):
-		if page == Page.SETTINGS:
-			_show_tab((tab + 1) % TABS.size())
+	elif page == Page.SETTINGS and _tab_step(event) != 0:
+		_show_tab(posmod(tab + _tab_step(event), TABS.size()))
 	elif event is InputEventMouseMotion:
 		_hover()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = false
 		if event.pressed:
 			_click()
-	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+	elif event.is_action_pressed("interact") or event.is_action_pressed("flashlight") or event.is_action_pressed("jump") \
+			or event.is_action_pressed("ui_accept"):
 		_press()
 	else:
 		_step(event)
+
+
+## Q and E go through the tabs of the settings.
+func _tab_step(event: InputEvent) -> int:
+	return int(event.is_action_pressed("interact") or event.is_action_pressed("inventory")) \
+			- int(event.is_action_pressed("hide_item"))
 
 
 func _is_button(event: InputEvent, button: MouseButton) -> bool:
@@ -170,7 +178,7 @@ func _go_back() -> void:
 	elif page == Page.SETTINGS and not _only_settings:
 		page = Page.MAIN
 		row = 1
-		Sounds.play_flat(&"cloth", 0.2, 1.3)
+		Sounds.play_flat(&"menu", 0.35, 1.3)
 	else:
 		close()
 
@@ -230,14 +238,14 @@ func _choose(new_row: int) -> void:
 
 func _show_tab(new_tab: int) -> void:
 	if new_tab != tab:
-		Sounds.play_flat(&"page", 0.3, 1.2)
+		Sounds.play_flat(&"menu", 0.35, 1.2)
 	tab = new_tab
 	row = 0
 	_drop_open = false
 	_sure = 0.0
 
 
-## E or a click on the chosen row.
+## F, Space or a click on the chosen row.
 func _press() -> void:
 	var chosen := _chosen()
 	match chosen.kind:
@@ -401,10 +409,9 @@ func _draw_tabs(panel: Rect2) -> void:
 		if chosen:
 			draw_rect(rect, Color(INK, 0.16))
 			draw_rect(Rect2(rect.position + Vector2(0, TAB_HEIGHT - 1.0), Vector2(rect.size.x, 1)), Palette.highlight)
-		var hovered := rect.has_point(_cursor)
 		var left := roundf(rect.get_center().x - PixelText.line_width(TABS[i]) * 0.5)
 		PixelText.draw_line_at(self, TABS[i], Vector2(left, rect.position.y + 3.0),
-				Palette.highlight if chosen else (INK if hovered else DIM.lightened(0.15)))
+				Palette.highlight if chosen else DIM.lightened(0.15))
 	draw_rect(Rect2(panel.position + Vector2(0, TAB_HEIGHT + 1.0), Vector2(panel.size.x, 1)), Color(INK, 0.25))
 
 
@@ -486,5 +493,5 @@ func _draw_hints() -> void:
 			Vector2(MARGIN + 1.0, y), DIM.lightened(0.2))
 	var right := "[E] Choose"
 	if page == Page.SETTINGS:
-		right = "[A] [D] Change   [Tab] Next tab"
+		right = "[Q][E] Tab [A][D] Change [F] OK"
 	PixelText.draw_line_at(self, right, Vector2(size.x - MARGIN - PixelText.line_width(right), y), Palette.highlight)

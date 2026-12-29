@@ -12,43 +12,46 @@ signal noise_made(position: Vector3, loudness: float)
 const FOLDER := "res://assets/sounds/"
 ## Playback volume of every effect. The sound meter is not affected by it.
 const VOLUME_DB := -14.0
-const MUSIC_DB := -17.0
-const INSIDE_DB := -20.0
 const OUTSIDE_DB := -19.0
+const WIND_DB := -15.0
+const MIX_SPEED := 1.6  ## How fast the ambience follows the player through a door.
 const WANDER_DB := 1.5  ## Takes of the same sound differ this much in volume.
 const SILENT_DB := -60.0
 
 ## While noise_made is emitted: how many tiles the enemy hears it from, or 0 to go by its loudness.
 var heard_from := 0
 
-## How much of the outside can be heard, from 0 to 1. The rest is the hum of the house.
+## How much of the outside can be heard, and how much of the wind on a roof, from 0 to 1. Inside there is
+## neither: whatever hums there comes from the lamps.
 var openness := 1.0
+var windiness := 0.0
 
 var _takes := {}  ## The files of each sound.
 var _last := {}  ## The take that was played last.
-var _inside: AudioStreamPlayer
 var _outside: AudioStreamPlayer
+var _wind: AudioStreamPlayer
 var _open_now := 1.0
+var _wind_now := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_loop(&"music", &"Music", MUSIC_DB)
-	_inside = _loop(&"ambience", &"Ambience", INSIDE_DB)
 	_outside = _loop(&"outside", &"Ambience", OUTSIDE_DB)
+	_wind = _loop(&"roof_wind", &"Ambience", WIND_DB)
 	_mix()
 
 
 func _process(delta: float) -> void:
-	if _open_now != openness:
-		_open_now = move_toward(_open_now, openness, delta * 0.8)
+	if _open_now != openness or _wind_now != windiness:
+		_open_now = move_toward(_open_now, openness, delta * MIX_SPEED)
+		_wind_now = move_toward(_wind_now, windiness, delta * MIX_SPEED)
 		_mix()
 
 
-## Both kinds of ambience run all the time, and fade into each other.
+## Both kinds of ambience run all the time, and fade in and out.
 func _mix() -> void:
-	_inside.volume_db = maxf(INSIDE_DB + linear_to_db(cos(_open_now * PI * 0.5) + 0.0001), SILENT_DB)
-	_outside.volume_db = maxf(OUTSIDE_DB + linear_to_db(sin(_open_now * PI * 0.5) + 0.0001), SILENT_DB)
+	_outside.volume_db = maxf(OUTSIDE_DB + linear_to_db(_open_now + 0.0001), SILENT_DB)
+	_wind.volume_db = maxf(WIND_DB + linear_to_db(_wind_now + 0.0001), SILENT_DB)
 
 
 ## A file from res://assets/loops that goes on forever.
@@ -123,6 +126,19 @@ func play(sound: StringName, at: Vector3, loudness: float, by_player := true, ti
 	player.global_position = at
 	player.finished.connect(player.queue_free)
 	player.play()
+
+
+## A loop from res://assets/loops that comes out of [param source], such as the hum of a lamp.
+func hum(sound: StringName, source: Node3D, volume_db: float, reach: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = loop_stream(sound)
+	player.volume_db = volume_db
+	player.unit_size = 1.0
+	player.max_distance = reach
+	player.bus = &"Ambience"
+	source.add_child(player)
+	player.play(randf() * player.stream.get_length())
+	return player
 
 
 ## A sound of the interface. It comes from nowhere, and the enemy can't hear it.

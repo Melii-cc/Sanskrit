@@ -173,7 +173,7 @@ func push(amount: float, quietly: bool, delta: float) -> void:
 	_target = next
 	if is_zero_approx(next):
 		_latched = true
-		Sounds.play(&"latch", to_global(HANDLE), 0.06 if quietly else 0.12)
+		Sounds.make_noise(to_global(HANDLE), 0.06 if quietly else 0.12)
 
 
 ## World position of the handle on the side facing [param from].
@@ -201,7 +201,7 @@ func gap_interest() -> float:
 func rattle(quietly := false) -> void:
 	if _rattle and _rattle.is_running():
 		return
-	Sounds.play(&"rattle", to_global(HANDLE), 0.25 if quietly else 0.6, true, HEARD_FROM)
+	Sounds.make_noise(to_global(HANDLE), 0.25 if quietly else 0.6, HEARD_FROM)
 	_rattle = create_tween()
 	for i in 6:
 		var side := 1.0 if i % 2 == 0 else -1.0
@@ -230,12 +230,15 @@ func _physics_process(delta: float) -> void:
 	# Stop against a body, but never trap one that is already touching the panel.
 	if _touches_someone(next) and not _touches_someone(angle):
 		_target = angle
-		Sounds.play(&"shut", to_global(HANDLE), 0.15, _by_player)
+		if _by_player:
+			Sounds.make_noise(to_global(HANDLE), 0.15)
 		return
 	_set_angle(next)
 	if is_zero_approx(angle):
-		var sound := &"door_slam" if _speed > SLAM_SPEED else &"latch"
-		Sounds.play(sound, to_global(HANDLE), _loudness, _by_player, HEARD_FROM)
+		if _speed > SLAM_SPEED:
+			Sounds.play(&"door_slam", to_global(HANDLE), _loudness, _by_player, HEARD_FROM)
+		elif _by_player:
+			Sounds.make_noise(to_global(HANDLE), _loudness, HEARD_FROM)
 
 
 func _oil_hinge() -> void:

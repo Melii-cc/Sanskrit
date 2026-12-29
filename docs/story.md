@@ -50,8 +50,28 @@ The hat falls off and can be worn.
 | `scenes/items/syringe.tscn` | None. Heals everything |
 | `scenes/items/wrench.tscn` | None. Holding E at boards takes out their screws |
 | `scenes/items/knife.tscn` | None. Stabs the enemy by itself when he would hit. Works once |
+| `scenes/items/mask.tscn` | A hockey mask lying around. Mannequins wear them too, see below |
+| `scenes/items/map.tscn` | None. The floor plan, also on the key M. Its picture is `assets/ui/map_house.png` |
 
 The texts of bandages, syringes, wrench and knife are in the folder `items`.
+
+## The house
+
+| Part | How |
+| --- | --- |
+| Lamps | `scripts/world/ceiling_lamp.gd` on a Node3D at the ceiling. `kind`: fluorescent or hanging. `trouble`: how often it flickers |
+| Light without lamps | The `Shade...` probes in the level keep the inside of buildings dark. Nothing depends on where the player is |
+| Mannequins | `scenes/world/mannequin_1.tscn` to `mannequin_3.tscn`. `design` 1 to 4 is the mask |
+| Furniture | `scenes/world/furniture` |
+| Wall colours and wallpapers | `shaders/rooms.gdshader`, by the position of each room |
+| Wood around the map | The Forest node. The invisible wall is the node Edge, on layer 7, which only stops the player |
+
+## The way through the demo
+
+Wrench (yard), boards of the shed, hand key, hand door on the first floor, star key, star doors to the side
+building, boards of its storeroom, heart key, heart door on the second floor, ladder to the roof.
+There `scenes/story/ending.tscn` lies in the opening of the edge: +Z leads out, `drop` is the height. It erases
+the run, and the credits lead back to the main menu.
 
 ## Menu
 
@@ -74,8 +94,9 @@ The texts of bandages, syringes, wrench and knife are in the folder `items`.
 | Version | Project settings, `application/config/version` |
 | Level of a new game | `first_level` on the MainMenu node |
 | Names in the credits | `ROLES` in `scripts/ui/credits.gd` |
-| Logos | `assets/ui/logo_1.png` to `logo_3.png` |
+| Logos | `icon.svg`, `assets/ui/logo_2.png` and `logo_3.png` |
 | Loading screen | `scenes/ui/stage.tscn`. `Stage.go_to("res://...")` changes to any scene |
+| "What is wrong with me?" | The text in `scripts/ui/main_menu.gd`. Only for new games |
 
 ## Sounds
 
@@ -92,7 +113,7 @@ After dying the player starts at the beginning, but keeps what they have. Settin
 starts all over. Things in a level are recognised by their node names, so renamed ones come back.
 
 Settings are in `scripts/settings.gd`, and the colours for colour blindness in `scripts/ui/palette.gd`.
-The music in `assets/loops` is a placeholder.
+There is no music yet. Its volume in the settings is ready for it.
 
 Using a bandage or syringe takes a few seconds without moving. A hit stops it and nothing is used up.
 

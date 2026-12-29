@@ -11,6 +11,7 @@ enum Place { OUTSIDE, HOUSE, UNDERGROUND }
 const DIRT := &"dirt"
 const CHECK_TIME := 0.25
 const ROOF_HEIGHT := 15.0
+const ROOF_FROM := 6.0  ## Metres above zero. Up there, the wind is all there is to hear.
 const EVERY := 60.0  ## Seconds inside between two chances for a strange noise.
 ## What can happen then, and how likely each is compared to the others.
 const NOISES := {&"": 10.0, &"inside_a": 20.0, &"inside_b": 20.0, &"inside_c": 20.0, &"inside_rare": 10.0}
@@ -20,6 +21,7 @@ const NOISE_FAR := 9.0  ## up to this far.
 
 var place := Place.OUTSIDE
 var is_on_dirt := false
+var is_on_roof := false
 
 var _check := 0.0
 var _inside := 0.0
@@ -51,7 +53,9 @@ func _look_around() -> void:
 	place = Place.OUTSIDE if not roof else (Place.UNDERGROUND if is_dirt_above else Place.HOUSE)
 	# A house can stand right on the ground without a floor of its own.
 	is_on_dirt = ground and ground.is_in_group(DIRT) and place != Place.HOUSE
-	Sounds.openness = 1.0 if place == Place.OUTSIDE else (0.25 if place == Place.HOUSE else 0.05)
+	is_on_roof = place == Place.OUTSIDE and not is_on_dirt and from.y > ROOF_FROM
+	Sounds.openness = 1.0 if place == Place.OUTSIDE and not is_on_roof else 0.0
+	Sounds.windiness = 1.0 if is_on_roof else 0.0
 
 
 func _hit(from: Vector3, to: Vector3) -> Node:

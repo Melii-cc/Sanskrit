@@ -1,13 +1,13 @@
 class_name InventoryMenu
 extends Control
 ## The menu on the Tab key: everything the player carries, in a list on the right. On the left is
-## the chosen item, to be turned around with the mouse. Books open on top of it.
+## the chosen item, to be turned around with the mouse. Books and maps open on top of it.
 ## The game is paused behind it. hud.gd passes the input on.
 
 signal closed
 signal use_requested(item: ItemInfo)
 
-enum Page { LIST, INSPECT, BOOK }
+enum Page { LIST, INSPECT, BOOK, MAP }
 
 
 class Row:
@@ -37,10 +37,12 @@ var _chosen := -1  ## Index of a row.
 var _coins := 0
 var _health := 0
 var _wears_hat := false
+var _mask: ItemInfo  ## The one that is worn.
+var _only_map := false  ## Opened with the map key, so there is nothing to go back to.
 var _cursor := Vector2.ZERO
 var _shown := 0.0  ## These run from 0 to 1.
 var _aside := 0.0  ## How far the list has made room for an inspected item.
-var _covered := 0.0  ## By a book.
+var _covered := 0.0  ## By a book or map.
 var _scroll := 0.0
 var _bar := 0.0  ## Height of the highlight in the list.
 var _refusal := 0.0
@@ -48,12 +50,14 @@ var _time := 0.0
 
 @onready var _model: TextureRect = $Model
 @onready var _book: BookView = $Book
+@onready var _map: MapView = $Map
 @onready var _pointer: Control = $Pointer
 
 
 func _ready() -> void:
 	visible = false
 	_book.closed.connect(_return_to_list)
+	_map.closed.connect(_return_to_list)
 	_pointer.draw.connect(_draw_pointer)
 
 
@@ -64,10 +68,13 @@ func use_view(view: ModelView) -> void:
 
 # --- Opening and closing -----------------------------------------------------
 
-func open(items: Array[ItemInfo], coins: int, health: int, choose: ItemInfo = null, wears_hat := false) -> void:
+func open(items: Array[ItemInfo], coins: int, health: int, choose: ItemInfo = null, wears_hat := false,
+		mask: ItemInfo = null) -> void:
+	_mask = mask
 	_wears_hat = wears_hat
 	_coins = coins
 	_health = health
+	_only_map = false
 	_fill(items)
 	_chosen = -1
 	page = Page.LIST
@@ -87,7 +94,20 @@ func open(items: Array[ItemInfo], coins: int, health: int, choose: ItemInfo = nu
 		_scroll = _wanted_scroll()
 	else:
 		_view.show_item(null)
-	Sounds.play_flat(&"cloth", 0.25, 1.2)
+	Sounds.play_flat(&"menu", 0.35, 1.2)
+
+
+## Only shows a map, without the rest of the menu.
+func open_map(item: ItemInfo) -> void:
+	is_open = true
+	visible = true
+	_only_map = true
+	_shown = 1.0
+	_aside = 0.0
+	_covered = 0.0
+	_cursor = size * 0.5
+	page = Page.MAP
+	_map.open(item.picture)
 
 
 func close() -> void:
@@ -95,7 +115,8 @@ func close() -> void:
 		return
 	is_open = false
 	_book.close()
-	Sounds.play_flat(&"cloth", 0.2, 0.9)
+	_map.close()
+	Sounds.play_flat(&"menu", 0.35, 0.9)
 	closed.emit()
 
 
@@ -104,12 +125,15 @@ func _hide_now() -> void:
 	visible = false
 	_shown = 0.0
 	_book.hide_now()
+	_map.hide_now()
 	_view.show_item(null)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func _return_to_list() -> void:
 	page = Page.LIST
+	if _only_map:
+		close()
 
 
 ## Sorts everything into groups with a heading. Several of the same share a row.
@@ -147,10 +171,13 @@ func handle(event: InputEvent, cursor := Vector2.ZERO, motion := Vector2.ZERO) -
 	if event is InputEventMouse:
 		_cursor = cursor
 	if event.is_action_pressed("inventory") or event.is_action_pressed("ui_cancel"):
-		if page == Page.LIST:
+		if page == Page.LIST or _only_map:
 			close()
 		else:
 			_go_back()
+		return
+	if event.is_action_pressed("map") and page != Page.BOOK:
+		_press_map()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		if page == Page.LIST:
@@ -165,6 +192,8 @@ func handle(event: InputEvent, cursor := Vector2.ZERO, motion := Vector2.ZERO) -
 			_handle_inspecting(event, motion)
 		Page.BOOK:
 			_handle_book(event)
+		Page.MAP:
+			_handle_map(event, motion)
 
 
 func _go_back() -> void:
@@ -172,9 +201,29 @@ func _go_back() -> void:
 		Page.INSPECT:
 			page = Page.LIST
 			_view.reset()
-			Sounds.play_flat(&"cloth", 0.2, 1.3)
+			Sounds.play_flat(&"menu", 0.35, 1.3)
 		Page.BOOK:
 			_book.close()
+		Page.MAP:
+			_leave_map()
+
+
+func _leave_map() -> void:
+	if _only_map:
+		close()
+	else:
+		_map.close()
+
+
+func _press_map() -> void:
+	if page == Page.MAP:
+		_leave_map()
+		return
+	for i in _rows.size():
+		if _rows[i].item and _rows[i].item.is_map():
+			_choose(i, false)
+			_primary()
+			return
 
 
 ## -1 or 1 for the wheel, and for the keys given. 0 for anything else.
@@ -241,6 +290,17 @@ func _handle_book(event: InputEvent) -> void:
 		_book.close()
 
 
+func _handle_map(event: InputEvent, motion: Vector2) -> void:
+	var step := _step_of(event, [], [])
+	if step != 0:
+		_map.zoom_by(-step, _cursor)
+	elif event is InputEventMouseMotion:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_map.drag(motion)
+	elif event.is_action_pressed("interact"):
+		_leave_map()
+
+
 func _move_choice(step: int) -> void:
 	var row := _chosen + step
 	while row >= 0 and row < _rows.size():
@@ -272,12 +332,15 @@ func _primary() -> void:
 			return
 		close()
 		use_requested.emit(item)
-	elif item.is_hat:
+	elif item.is_hat or item.mask > 0:
 		close()
 		use_requested.emit(item)
 	elif item.is_book():
 		page = Page.BOOK
 		_book.open(item.name, item.pages)
+	elif item.is_map():
+		page = Page.MAP
+		_map.open(item.picture)
 	else:
 		_inspect()
 
@@ -285,7 +348,7 @@ func _primary() -> void:
 func _inspect() -> void:
 	if chosen_item():
 		page = Page.INSPECT
-		Sounds.play_flat(&"cloth", 0.2, 1.4)
+		Sounds.play_flat(&"menu", 0.35, 1.4)
 
 
 # --- Layout and movement -----------------------------------------------------
@@ -321,7 +384,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_shown = move_toward(_shown, 1.0 if is_open else 0.0, delta / SLIDE_TIME)
 	_aside = move_toward(_aside, 0.0 if page == Page.LIST else 1.0, delta / SLIDE_TIME)
-	_covered = move_toward(_covered, 1.0 if page == Page.BOOK and is_open else 0.0, delta / SLIDE_TIME)
+	_covered = move_toward(_covered, 1.0 if page in [Page.BOOK, Page.MAP] and is_open else 0.0, delta / SLIDE_TIME)
 	_refusal = maxf(_refusal - delta, 0.0)
 	var speed := minf(delta * 16.0, 1.0)
 	_bar = lerpf(_bar, maxf(_chosen, 0) * ROW, speed)
@@ -330,9 +393,10 @@ func _process(delta: float) -> void:
 		_scroll = lerpf(_scroll, _wanted_scroll(), speed)
 	_view.shift = (PANEL_WIDTH + MARGIN) * 0.5 if page == Page.LIST else 0.0
 	_model.modulate.a = ease(_shown, 0.5) * (1.0 - _covered)
+	_model.visible = not _only_map
 	_pointer.queue_redraw()
 	queue_redraw()
-	if not is_open and _shown == 0.0 and not _book.visible:
+	if not is_open and _shown == 0.0 and not _book.visible and not _map.visible:
 		_hide_now()
 
 
@@ -346,9 +410,13 @@ func _is_outside(row: int) -> bool:
 func _draw() -> void:
 	var shown := ease(_shown, 0.4)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.02, 0.3 * shown))
+	if _only_map:
+		_draw_hints(["[M] Close"] as Array[String], ["Wheel zoom"] as Array[String], shown)
+		return
 	_draw_lines_behind(shown)
 	_draw_panel()
-	_draw_money()
+	if page != Page.MAP:
+		_draw_money()
 	match page:
 		Page.LIST:
 			_draw_hints(["[Tab] Close"] as Array[String], _list_hints(), shown)
@@ -356,6 +424,8 @@ func _draw() -> void:
 			_draw_hints(["[Tab] Back"] as Array[String], ["Drag to turn", "Wheel zoom"] as Array[String], shown)
 		Page.BOOK:
 			_draw_hints(["[E] Close"] as Array[String], ["[A] [D] Turn page"] as Array[String], shown)
+		Page.MAP:
+			_draw_hints(["[E] Close"] as Array[String], ["Drag", "Wheel zoom"] as Array[String], shown)
 
 
 func _list_hints() -> Array[String]:
@@ -366,8 +436,12 @@ func _list_hints() -> Array[String]:
 		return ["You are fine" if _refusal > 0.0 else "[E] Use", "[F] Look"]
 	if item.is_hat:
 		return ["[E] Take off" if _wears_hat else "[E] Put on", "[F] Look"]
+	if item.mask > 0:
+		return ["[E] Take off" if item == _mask else "[E] Put on", "[F] Look"]
 	if item.is_book():
 		return ["[E] Read", "[F] Look"]
+	if item.is_map():
+		return ["[E] Open", "[F] Look"]
 	return ["[E] Look"]
 
 
