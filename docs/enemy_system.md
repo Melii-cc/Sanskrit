@@ -1,0 +1,62 @@
+# Enemy system
+
+The enemy, his patrol tiles and his walkable map are one scene that fits itself to any level.
+Nothing in it belongs to the test room, so that map can be deleted.
+
+## Adding it to a new map
+
+1. Put `scenes/player/player.tscn` into the level.
+2. Put `scenes/enemy/enemy_system.tscn` into the level, standing on the floor where he should start.
+3. Start the game and press the key left of 1 (`^` or `` ` ``) to see the tiles.
+
+The tiles are laid over every floor he can walk on. If there is a mistake, such as no floor under
+him, a warning shows up in Godot's debugger.
+
+## What the map has to provide
+
+| Part | How |
+| --- | --- |
+| Floors and walls | Anything solid with collision on **layer 1**: CSG shapes with "Use Collision", StaticBody3D, GridMap |
+| Doors | `scenes/world/door.tscn` in a hole 1.1 m wide and 2.1 m high. The door's origin is the hinge, 5 cm inside of the hole |
+| Lockers | `scenes/world/locker.tscn`, with 1.5 m of free floor in front |
+| Stairs | `scenes/world/stairs.tscn`. The origin is the bottom edge and they climb towards -Z. Set `length`, `width` and `height` in the inspector |
+| Windows | `scenes/world/window.tscn`, or any body in the group `see_through`. He sees through these |
+| Things to walk around | Put anything without collision, such as a campfire, in the group `walk_around` |
+
+- He needs 0.75 m of width and 1.9 m of height to get through.
+- Surfaces smaller than 8 square metres count as furniture and get no tiles.
+- Stairs that take up part of a tile split it: the stairs get one part, the floor the other.
+- Rooms behind locked doors are grey until the door is unlocked.
+
+## Settings
+
+On the EnemySystem node:
+
+| Setting | Meaning |
+| --- | --- |
+| `tile_size` | Size of a tile in metres. Works best if walls lie on the edges of tiles |
+| `patrol_area` | Limits the tiles to a rectangle (X and Z). Empty means everywhere |
+| `walk_area` | Limits where he can go at all. Empty means everywhere |
+
+His speeds and eyesight are on the Stalker node. The rest are constants at the top of these files:
+
+| What | Where |
+| --- | --- |
+| Percentages: gain, fading, noise | `scripts/enemy/patrol_grid.gd` |
+| Hit: distance, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
+| Locker and running limits (35% and 30%) | `scripts/enemy/stalker.gd` |
+| Player's speed after a hit: `RUSH_PACE`, `RUSH_TIME` | `scripts/player/player.gd` |
+
+## Files to keep
+
+- `scenes/enemy`, `scripts/enemy`
+- `scenes/player`, `scripts/player`, `scripts/ui`, `scripts/sounds.gd`, `shaders`, `assets/sounds`
+- `scenes/world`, `scripts/world`: the enemy's scripts use doors, lockers, stairs and ladders,
+  even if a map has none of them
+- `scripts/items`, and from `scenes/items` the files ending in `_model.tscn`: the player's hands
+  and the fires use them. Items lying in a level can be deleted freely
+
+## Debug keys
+
+- Key left of 1: map of the tiles, with a free mouse. Clicking a tile sets it to 0%.
+- Shift and that key: he ignores the player.

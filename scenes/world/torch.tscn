@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/fire_source.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/world/flame.tscn" id="2"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.24, 0.75, 0.28)
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.25, 0.16, 0.1, 1)
+
+[sub_resource type="CylinderMesh" id="stick"]
+material = SubResource("wood")
+top_radius = 0.035
+bottom_radius = 0.022
+height = 0.5
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="bracket"]
+material = SubResource("wood")
+size = Vector3(0.09, 0.09, 0.12)
+
+[node name="Torch" type="StaticBody3D"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("1")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0.14)
+shape = SubResource("shape")
+
+[node name="Bracket" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, 0.05)
+cast_shadow = 0
+mesh = SubResource("bracket")
+
+[node name="Stick" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.966, -0.259, 0, 0.259, 0.966, 0, 0.02, 0.12)
+cast_shadow = 0
+mesh = SubResource("stick")
+
+[node name="Flame" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.2)

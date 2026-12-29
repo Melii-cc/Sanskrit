@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="steel"]
+albedo_color = Color(0.2, 0.2, 0.22, 1)
+metallic = 0.4
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="dark"]
+albedo_color = Color(0.1, 0.1, 0.11, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.3, 0.17, 0.1, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="dot"]
+albedo_color = Color(0.9, 0.85, 0.7, 1)
+emission_enabled = true
+emission = Color(0.9, 0.85, 0.6, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="BoxMesh" id="slide"]
+material = SubResource("steel")
+size = Vector3(0.034, 0.036, 0.2)
+
+[sub_resource type="BoxMesh" id="front_sight"]
+material = SubResource("dot")
+size = Vector3(0.007, 0.011, 0.008)
+
+[sub_resource type="BoxMesh" id="rear_sight"]
+material = SubResource("dark")
+size = Vector3(0.008, 0.011, 0.008)
+
+[sub_resource type="BoxMesh" id="frame"]
+material = SubResource("dark")
+size = Vector3(0.028, 0.02, 0.17)
+
+[sub_resource type="BoxMesh" id="guard"]
+material = SubResource("dark")
+size = Vector3(0.01, 0.03, 0.05)
+
+[sub_resource type="BoxMesh" id="grip"]
+material = SubResource("wood")
+size = Vector3(0.032, 0.11, 0.048)
+
+[sub_resource type="BoxMesh" id="magazine"]
+material = SubResource("steel")
+size = Vector3(0.022, 0.115, 0.034)
+
+[node name="PistolModel" type="Node3D"]
+
+[node name="Slide" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.055, -0.06)
+
+[node name="Body" type="MeshInstance3D" parent="Slide"]
+mesh = SubResource("slide")
+
+[node name="FrontSight" type="MeshInstance3D" parent="Slide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.023, -0.092)
+mesh = SubResource("front_sight")
+
+[node name="RearSightLeft" type="MeshInstance3D" parent="Slide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.012, 0.023, 0.092)
+mesh = SubResource("rear_sight")
+
+[node name="RearSightRight" type="MeshInstance3D" parent="Slide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.012, 0.023, 0.092)
+mesh = SubResource("rear_sight")
+
+[node name="Frame" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.028, -0.05)
+mesh = SubResource("frame")
+
+[node name="Guard" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, -0.035)
+mesh = SubResource("guard")
+
+[node name="Grip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.978, -0.208, 0, 0.208, 0.978, 0, -0.03, 0.02)
+mesh = SubResource("grip")
+
+[node name="Magazine" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.034, 0.018)
+
+[node name="Body" type="MeshInstance3D" parent="Magazine"]
+transform = Transform3D(1, 0, 0, 0, 0.978, -0.208, 0, 0.208, 0.978, 0, 0, 0)
+mesh = SubResource("magazine")

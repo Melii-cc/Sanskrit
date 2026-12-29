@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/pistol_pickup.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/items/pistol_model.tscn" id="2"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.3, 0.16, 0.34)
+
+[node name="PistolPickup" type="StaticBody3D"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("1")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.04)
+shape = SubResource("shape")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0.02, 0)

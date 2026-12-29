@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="LockDesign" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/lock_design.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/symbols/eye.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+name = "Eye"
+symbol = ExtResource("2")
+color = Color(1, 0.36, 0.27, 1)

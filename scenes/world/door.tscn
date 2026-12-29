@@ -1,0 +1,166 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/door.gd" id="1"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.98, 2.06, 0.06)
+
+[sub_resource type="BoxShape3D" id="seal_side"]
+size = Vector3(0.2, 2.3, 0.06)
+
+[sub_resource type="BoxShape3D" id="seal_across"]
+size = Vector3(1.3, 0.2, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.29, 0.18, 0.11, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.66, 0.52, 0.27, 1)
+metallic = 0.6
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="black"]
+albedo_color = Color(0, 0, 0, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="panel"]
+material = SubResource("wood")
+size = Vector3(0.98, 2.06, 0.06)
+
+[sub_resource type="BoxMesh" id="plate"]
+material = SubResource("brass")
+size = Vector3(0.07, 0.24, 0.068)
+
+[sub_resource type="BoxMesh" id="spindle"]
+material = SubResource("brass")
+size = Vector3(0.025, 0.025, 0.17)
+
+[sub_resource type="BoxMesh" id="lever"]
+material = SubResource("brass")
+size = Vector3(0.14, 0.025, 0.02)
+
+[sub_resource type="BoxMesh" id="keyhole"]
+material = SubResource("black")
+size = Vector3(0.014, 0.035, 0.07)
+
+[sub_resource type="StandardMaterial3D" id="frame"]
+albedo_color = Color(0.2, 0.125, 0.08, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="jamb"]
+material = SubResource("frame")
+size = Vector3(0.16, 2.24, 0.27)
+
+[sub_resource type="BoxMesh" id="lintel"]
+material = SubResource("frame")
+size = Vector3(1.42, 0.16, 0.29)
+
+[sub_resource type="CylinderMesh" id="hinge"]
+material = SubResource("frame")
+top_radius = 0.035
+bottom_radius = 0.035
+height = 2.08
+radial_segments = 10
+
+[sub_resource type="CylinderMesh" id="plaque"]
+material = SubResource("brass")
+top_radius = 0.13
+bottom_radius = 0.13
+height = 0.07
+radial_segments = 16
+
+[sub_resource type="QuadMesh" id="emblem"]
+size = Vector2(0.19, 0.19)
+
+[node name="Door" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Frame" type="Node3D" parent="."]
+
+[node name="HingeJamb" type="MeshInstance3D" parent="Frame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.115, 1.12, 0)
+mesh = SubResource("jamb")
+
+[node name="LatchJamb" type="MeshInstance3D" parent="Frame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.07, 1.12, 0)
+mesh = SubResource("jamb")
+
+[node name="Lintel" type="MeshInstance3D" parent="Frame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4775, 2.17, 0)
+mesh = SubResource("lintel")
+
+[node name="HingePost" type="MeshInstance3D" parent="Frame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.04, 0)
+mesh = SubResource("hinge")
+
+[node name="Panel" type="AnimatableBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+sync_to_physics = false
+
+[node name="Collision" type="CollisionShape3D" parent="Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.49, 1.05, 0)
+shape = SubResource("shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.49, 1.05, 0)
+mesh = SubResource("panel")
+
+[node name="Plate" type="MeshInstance3D" parent="Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1, 0)
+mesh = SubResource("plate")
+
+[node name="Keyhole" type="MeshInstance3D" parent="Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0.95, 0)
+mesh = SubResource("keyhole")
+
+[node name="Emblem" type="Node3D" parent="Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.49, 1.52, 0)
+
+[node name="Plaque" type="MeshInstance3D" parent="Panel/Emblem"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("plaque")
+
+[node name="Front" type="MeshInstance3D" parent="Panel/Emblem"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.037)
+mesh = SubResource("emblem")
+
+[node name="Back" type="MeshInstance3D" parent="Panel/Emblem"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -0.037)
+mesh = SubResource("emblem")
+
+[node name="Handle" type="Node3D" parent="Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.06, 0)
+
+[node name="Spindle" type="MeshInstance3D" parent="Panel/Handle"]
+mesh = SubResource("spindle")
+
+[node name="LeverFront" type="MeshInstance3D" parent="Panel/Handle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.055, 0, 0.085)
+mesh = SubResource("lever")
+
+[node name="LeverBack" type="MeshInstance3D" parent="Panel/Handle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.055, 0, -0.085)
+mesh = SubResource("lever")
+
+[node name="SightSeal" type="StaticBody3D" parent="."]
+editor_description = "Stops the enemy from seeing through the thin gaps around the panel. Only his eyes use layer 6."
+collision_layer = 32
+collision_mask = 0
+
+[node name="Hinge" type="CollisionShape3D" parent="SightSeal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 1.1, 0)
+shape = SubResource("seal_side")
+
+[node name="Latch" type="CollisionShape3D" parent="SightSeal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.06, 1.1, 0)
+shape = SubResource("seal_side")
+
+[node name="Top" type="CollisionShape3D" parent="SightSeal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.49, 2.165, 0)
+shape = SubResource("seal_across")
+
+[node name="Bottom" type="CollisionShape3D" parent="SightSeal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.49, -0.065, 0)
+shape = SubResource("seal_across")

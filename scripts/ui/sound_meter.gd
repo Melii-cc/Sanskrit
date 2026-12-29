@@ -1,0 +1,33 @@
+class_name SoundMeter
+extends Control
+## Shows how loud the player is being. Jumps up with each noise and then falls away.
+
+const BARS := 16
+const FALL_SPEED := 0.9
+const QUIET := Color(0.75, 0.8, 0.78)
+const LOUD := Color(0.85, 0.16, 0.1)
+
+var level := 0.0
+
+var _shown := 0.0
+
+
+func _ready() -> void:
+	Sounds.noise_made.connect(func(_at: Vector3, loudness: float) -> void:
+		level = maxf(level, clampf(loudness, 0.0, 1.0)))
+
+
+func _process(delta: float) -> void:
+	level = move_toward(level, 0.0, FALL_SPEED * delta)
+	_shown = lerpf(_shown, level, minf(delta * 25.0, 1.0))
+	queue_redraw()
+
+
+func _draw() -> void:
+	var step := floorf(size.x / BARS)
+	for i in BARS:
+		var amount := float(i + 1) / BARS
+		var height := roundf(lerpf(0.3, 1.0, amount) * size.y)
+		var color := QUIET.lerp(LOUD, smoothstep(0.35, 0.8, amount))
+		color.a = 0.95 if _shown > amount - 0.5 / BARS else 0.15
+		draw_rect(Rect2(i * step, size.y - height, step - 1.0, height), color)

@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="body"]
+albedo_color = Color(0.13, 0.13, 0.14, 1)
+metallic = 0.3
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="lens"]
+albedo_color = Color(0.9, 0.9, 0.8, 1)
+
+[sub_resource type="CylinderMesh" id="grip"]
+material = SubResource("body")
+top_radius = 0.02
+bottom_radius = 0.02
+height = 0.16
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="head"]
+material = SubResource("body")
+top_radius = 0.036
+bottom_radius = 0.022
+height = 0.06
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="glass"]
+material = SubResource("lens")
+top_radius = 0.031
+bottom_radius = 0.031
+height = 0.004
+radial_segments = 8
+
+[node name="FlashlightModel" type="Node3D"]
+
+[node name="Grip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("grip")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -0.11)
+cast_shadow = 0
+mesh = SubResource("head")
+
+[node name="Lens" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, -0.141)
+cast_shadow = 0
+mesh = SubResource("glass")

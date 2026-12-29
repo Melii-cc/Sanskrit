@@ -1,0 +1,732 @@
+class_name Player
+extends CharacterBody3D
+## First-person controller: walking, crouching, ladders, doors, keyholes, hiding.
+## The node's origin is at the player's feet.
+
+enum State {
+	WALK,
+	SCRIPTED,  ## A fixed move is playing: getting on or off a ladder, in or out of a locker.
+	LADDER,
+	PEEK,
+	DEAD,
+	HIDE,  ## Inside a locker.
+}
+
+enum Health { NORMAL, HURT, BROKEN }  ## One more hit after broken is death.
+
+const SOLID_MASK := 1 | 4  ## World + interactables (doors, glass, ladders).
+const LOOK_MASK := SOLID_MASK | 8  ## Also sees items, which never block movement.
+
+const RADIUS := 0.3
+const STAND_HEIGHT := 1.8
+const CROUCH_HEIGHT := 1.0
+const EYE_OFFSET := 0.15  ## Eyes sit this far below the top of the head.
+
+const DOOR_HOLD_TIME := 0.25  ## Holding E longer than this takes hold of the door.
+const DOOR_LET_GO_DISTANCE := 2.6
+const DOOR_LEAN := 0.55  ## The head moves at most this far from the body to look past a door.
+const DOOR_LEAN_ROOM := 0.2  ## Space kept between the face and whatever is in front of it.
+
+const BROKEN_PACE := 0.4  ## Share of the normal speed that is left when broken.
+const RUSH_PACE := 2.3  ## How much faster panic makes the player after a hit from the enemy,
+const RUSH_TIME := 4.0  ## and for how many seconds.
+const MERCY_TIME := 0.8  ## Nothing can hurt the player again this soon after a hit.
+
+const WALK_STRIDE := 1.05  ## Metres per footstep.
+const CROUCH_STRIDE := 0.75
+const SNEAK_FACTOR := 0.35  ## How much of a sound is left when crouching.
+
+const HIP_SPREAD := 0.03  ## Radians a shot can stray without aiming.
+const AIM_SPREAD := 0.003
+const SHOT_RANGE := 80.0
+const IMPACT := preload("res://scenes/world/bullet_impact.tscn")
+
+const SHAKE_ANGLE := 0.055  ## Radians at full strength.
+const SHAKE_FADE := 2.2  ## Strength lost per second.
+
+const LOOK_FOV := 75.0
+const AIM_FOV := 52.0
+const HIDE_TURN := Vector2(0.55, 0.3)  ## How far the head can turn in a locker, in radians.
+const KEYHOLE_FOV := 50.0
+
+@export_group("Movement")
+@export var walk_speed := 2.1
+@export var crouch_speed := 1.05
+@export var acceleration := 6.5  ## Low, so that setting off and stopping take effort.
+@export var jump_speed := 3.2
+@export var ladder_speed := 1.15
+
+@export_group("Look")
+@export var mouse_sensitivity := 0.0022
+
+@export_group("Interaction")
+@export var interact_reach := 2.3
+@export var ladder_reach := 1.0  ## From the body to the ladder, ignoring height.
+
+var state := State.WALK
+var health := Health.NORMAL
+var is_crouching := false
+var keys: Array[LockDesign] = []
+
+var _height := STAND_HEIGHT
+var _stride := 0.0  ## Progress through the current footstep, from 0 to 1.
+var _left_foot := false
+var _fall_speed := 0.0
+var _recoil := 0.0
+var _lean := 0.0  ## Sideways tilt of the head on ladders and at doors.
+var _reach := Vector3.ZERO  ## How far the head has moved towards the gap of a door.
+var _shake := 0.0  ## Strength of the screen shake, from 0 to 1.
+var _shake_time := 0.0
+var is_using_menu := false  ## The mouse belongs to a menu, so it neither aims nor shoots.
+var _mercy := 0.0
+var _rush := 0.0
+var _move_tween: Tween  ## The scripted move that is playing.
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var _focus: Object
+var _ladder: Ladder
+var _locker: Locker
+var _found := false  ## The enemy has opened that locker.
+var _door: Door  ## The door whose handle is being held.
+var _door_hold := 0.0
+var _door_grabbed := false  ## Pushing and pulling it with W and S.
+var _grab_distance := 0.0
+var _last_rung := 0
+var _peek_door: Door
+var _peek_basis := Basis.IDENTITY
+var _peek_look := Vector2.ZERO
+var _peek_ready := false
+var _peek_tween: Tween
+
+@onready var _capsule: CapsuleShape3D = $Collision.shape
+@onready var _collision: CollisionShape3D = $Collision
+@onready var _head: Node3D = $Head
+@onready var _camera: Camera3D = $Head/Camera
+@onready var _hands: Hands = $Head/Camera/Hands
+@onready var equipment: Equipment = $Head/Camera/Equipment
+@onready var pistol: Pistol = $Head/Camera/Pistol
+@onready var _motion: HeadMotion = $HeadMotion
+@onready var breathing: Breathing = $Breathing
+@onready var _peek_camera: Camera3D = $PeekCamera
+@onready var _hud: Hud = $HUD
+@onready var _ps2_filter: MeshInstance3D = $Ps2Filter
+
+
+func _ready() -> void:
+	add_to_group(&"player")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_camera.fov = LOOK_FOV
+	_ps2_filter.visible = true  # Hidden in the scene so that it does not cover the editor.
+	var filter: ShaderMaterial = _ps2_filter.mesh.surface_get_material(0)
+	# Glass draws its dots on the same pixel grid as the filter.
+	RenderingServer.global_shader_parameter_set(&"filter_pixel_size",
+			filter.get_shader_parameter(&"pixel_size"))
+	_hud.match_filter(filter)
+	_hud.track_breathing(breathing)
+	_hud.smashed.connect(func() -> void: Sounds.play(&"shatter", global_position, 1.0))
+	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if state == State.DEAD:
+		return
+	# For testing, until there is something that attacks. Not part of the finished game.
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_H:
+		hurt()
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_look(event.relative * mouse_sensitivity)
+	elif event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.DEAD:
+		return
+	_mercy = maxf(_mercy - delta, 0.0)
+	_rush = maxf(_rush - delta, 0.0)
+	_update_height(delta)
+	var started_in := state
+	match state:
+		State.WALK:
+			_walk(delta)
+		State.LADDER:
+			_climb_ladder(delta)
+		State.PEEK:
+			_update_peek()
+		State.HIDE:
+			_update_hiding()
+	# Interact only if walking before and after that step, so that the key press that
+	# leaves a ladder or keyhole doesn't immediately start using it again.
+	if started_in == State.WALK and state == State.WALK:
+		_focus = _look_ray(interact_reach, LOOK_MASK).get("collider")
+		if _focus is Ladder and not _is_at_ladder(_focus):
+			_focus = null
+		_interact(delta)
+	else:
+		_let_go_of_door()
+	_update_hands()
+	_update_camera(delta)
+	_update_prompt()
+
+
+## Keeps the two held items out of each other's way, and out of the way of busy hands.
+func _update_hands() -> void:
+	# The lantern needs a hand the pistol has no room for. Whichever came out last wins, and
+	# _toggle_pistol() has already hidden the lantern if that was the pistol.
+	if pistol.drawn and equipment.is_showing_lantern():
+		pistol.holster()
+	var busy := state != State.WALK
+	pistol.lowered = busy or _door_grabbed
+	pistol.aiming = pistol.drawn and not pistol.lowered and not pistol.is_reloading \
+			and Input.is_action_pressed("aim") and not is_using_menu
+	equipment.lowered = busy or pistol.is_reloading
+	equipment.left_handed = pistol.drawn
+
+
+# --- For the enemy ------------------------------------------------------------
+
+func eye_position() -> Vector3:
+	return _head.global_position
+
+
+## Hidden in a shut locker, or dead.
+func is_out_of_sight() -> bool:
+	return state == State.DEAD or (state == State.HIDE and not _found)
+
+
+## The locker the player is in, or null.
+func hiding_place() -> Locker:
+	return _locker if state == State.HIDE else null
+
+
+## The enemy has opened the locker the player is in.
+func find_in_locker() -> void:
+	_found = true
+	breathing.stop()
+	shake(0.9)
+
+
+# --- Health ------------------------------------------------------------------
+
+## Call this when something wounds the player. Each hit is one level worse.
+func hurt() -> void:
+	if state == State.DEAD or _mercy > 0.0:
+		return
+	_mercy = MERCY_TIME
+	shake(1.0)
+	Sounds.play(&"glass", global_position, 0.6)
+	if health == Health.BROKEN:
+		_die()
+		return
+	health = (health + 1) as Health
+	_hud.show_health(health)
+
+
+func _pace() -> float:
+	var pace := BROKEN_PACE if health == Health.BROKEN else 1.0
+	return pace * RUSH_PACE if _rush > 0.0 else pace
+
+
+## The enemy caught the player. It hurts, but gives them a few seconds to get away.
+func be_hit() -> void:
+	if state == State.DEAD or _mercy > 0.0:
+		return
+	hurt()
+	if state == State.DEAD:
+		return
+	_rush = RUSH_TIME
+	if state == State.HIDE:
+		_leave_locker()
+
+
+func _die() -> void:
+	_let_go_of_door()
+	if _move_tween:
+		_move_tween.kill()
+	breathing.stop()
+	state = State.DEAD
+	velocity = Vector3.ZERO
+	_hud.fall_apart()
+
+
+# --- Camera ------------------------------------------------------------------
+
+## Shakes the screen. 1 is the strongest; it fades out by itself.
+func shake(strength: float) -> void:
+	_shake = clampf(maxf(_shake, strength), 0.0, 1.0)
+
+
+func _update_camera(delta: float) -> void:
+	_camera.fov = lerpf(_camera.fov, AIM_FOV if pistol.aiming else LOOK_FOV, minf(delta * 5.5, 1.0))
+	_recoil = lerpf(_recoil, 0.0, minf(delta * 5.0, 1.0))
+	_shake = maxf(_shake - SHAKE_FADE * delta, 0.0)
+	_shake_time += delta
+	# Squared, so that it starts hard and dies away gently. Uneven waves never line up.
+	var strength := _shake * _shake * SHAKE_ANGLE
+	var time := _shake_time
+	var jolt := Vector3(sin(time * 71.0) + sin(time * 43.0 + 1.0),
+			sin(time * 61.0 + 2.0) + sin(time * 37.0), sin(time * 53.0) + sin(time * 31.0 + 4.0))
+	_update_door_lean(delta)
+	_motion.update(delta, global_basis.inverse() * velocity if state == State.WALK else Vector3.ZERO,
+			_stride, _left_foot, health, 0.4 if pistol.aiming else 1.0)
+	_camera.rotation = Vector3(_recoil, 0.0, _lean) + _motion.rotation + jolt * 0.5 * strength
+	# The head node tilts up and down, but steps and leaning follow the upright body.
+	_camera.position = _head.basis.inverse() * (_reach + _motion.offset)
+
+
+## While a door is moved by hand, brings the face up to its gap to look past the edge.
+func _update_door_lean(delta: float) -> void:
+	var goal := Vector3.ZERO
+	var tilt := 0.0
+	if _door_grabbed:
+		var eyes := _head.global_position
+		var way := (_door.gap_point(global_position, eyes.y - 0.07) - eyes).limit_length(DOOR_LEAN)
+		var hit := _ray(eyes, eyes + way + way.normalized() * DOOR_LEAN_ROOM)
+		if not hit.is_empty():
+			way = way.limit_length(maxf(eyes.distance_to(hit.position) - DOOR_LEAN_ROOM, 0.0))
+		goal = global_basis.inverse() * way * _door.gap_interest()
+		tilt = -goal.x * 0.28
+	# Hesitant going in, quicker pulling back.
+	var speed := 2.2 if _door_grabbed else 4.0
+	_reach = _reach.lerp(goal, minf(delta * speed, 1.0))
+	if state == State.WALK:
+		_lean = lerpf(_lean, tilt, minf(delta * speed, 1.0))
+
+
+# --- Looking -----------------------------------------------------------------
+
+func _look(motion: Vector2) -> void:
+	if state == State.PEEK:
+		_peek_look.x = clampf(_peek_look.x - motion.x * 0.5, -0.45, 0.45)
+		_peek_look.y = clampf(_peek_look.y - motion.y * 0.5, -0.3, 0.3)
+		return
+	if pistol.aiming:
+		motion *= 0.6
+	_motion.turned(motion)
+	rotate_y(-motion.x)
+	_head.rotation.x = clampf(_head.rotation.x - motion.y, -1.5, 1.5)
+	if state == State.HIDE:
+		var out := _locker.global_rotation.y + PI
+		rotation.y = out + clampf(angle_difference(out, rotation.y), -HIDE_TURN.x, HIDE_TURN.x)
+		_head.rotation.x = clampf(_head.rotation.x, -HIDE_TURN.y, HIDE_TURN.y)
+
+
+func _look_ray(reach: float, mask := SOLID_MASK) -> Dictionary:
+	var from := _camera.global_position
+	return _ray(from, from - _camera.global_basis.z * reach, mask)
+
+
+# --- Sound -------------------------------------------------------------------
+
+func _is_sneaking() -> bool:
+	return state == State.WALK and is_crouching
+
+
+## Makes a sound at the player, quieter when crouching.
+func _noise(sound: StringName, loudness: float) -> void:
+	Sounds.play(sound, global_position, loudness * (SNEAK_FACTOR if _is_sneaking() else 1.0))
+
+
+# --- Walking and crouching ---------------------------------------------------
+
+func _walk(delta: float) -> void:
+	if _door_grabbed:
+		_walk_with_door(delta)
+		return
+	var on_floor := is_on_floor()
+	if on_floor:
+		if _fall_speed > 1.5:
+			_noise(&"step", clampf(_fall_speed / 8.0, 0.35, 1.0))
+			shake(clampf(_fall_speed / 10.0, 0.2, 0.8))
+			_motion.landed(clampf(_fall_speed / 6.0, 0.3, 1.0))
+		_fall_speed = 0.0
+	else:
+		velocity.y -= _gravity * delta
+		_fall_speed = -velocity.y
+
+	if on_floor and not is_crouching and Input.is_action_just_pressed("jump"):
+		velocity.y = jump_speed
+
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var speed := crouch_speed if is_crouching or pistol.aiming else walk_speed
+	var wanted := global_basis * Vector3(input.x, 0.0, input.y) * speed * _pace()
+	var grip := acceleration * maxf(_pace(), 1.0) * (1.0 if on_floor else 0.25)
+	velocity.x = move_toward(velocity.x, wanted.x, grip * delta)
+	velocity.z = move_toward(velocity.z, wanted.z, grip * delta)
+	move_and_slide()
+
+	var ground_speed := Vector2(velocity.x, velocity.z).length() if on_floor else 0.0
+	_stride += ground_speed * delta / (CROUCH_STRIDE if is_crouching else WALK_STRIDE)
+	if _stride >= 1.0:
+		_stride = fmod(_stride, 1.0)
+		_left_foot = not _left_foot
+		_noise(&"step", 0.32)
+
+
+func _update_height(delta: float) -> void:
+	match state:
+		State.WALK:
+			var wants_crouch := Input.is_action_pressed("crouch")
+			if is_crouching and not wants_crouch:
+				wants_crouch = not _body_fits(global_position, STAND_HEIGHT)
+			is_crouching = wants_crouch
+		State.SCRIPTED, State.LADDER, State.HIDE:
+			is_crouching = false
+	_height = move_toward(_height, CROUCH_HEIGHT if is_crouching else STAND_HEIGHT, 2.8 * delta)
+	_capsule.height = _height
+	_collision.position.y = _height * 0.5
+	_head.position.y = _height - EYE_OFFSET
+
+
+## True if a body of this height can be at [param feet] without touching anything solid.
+func _body_fits(feet: Vector3, height: float) -> bool:
+	var shape := CapsuleShape3D.new()
+	shape.radius = RADIUS - 0.02
+	shape.height = height - 0.06
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform.origin = feet + Vector3.UP * (0.04 + shape.height * 0.5)
+	query.collision_mask = SOLID_MASK
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _ray(from: Vector3, to: Vector3, mask := SOLID_MASK) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, mask, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query)
+
+
+# --- Scripted moves ----------------------------------------------------------
+
+func _begin_scripted_move() -> Tween:
+	state = State.SCRIPTED
+	velocity = Vector3.ZERO
+	var tween := create_tween()
+	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_move_tween = tween
+	return tween
+
+
+# --- Ladders -----------------------------------------------------------------
+
+func _is_at_ladder(ladder: Ladder) -> bool:
+	var way := ladder.global_position - global_position
+	return Vector2(way.x, way.z).length() <= ladder_reach
+
+
+func _mount_ladder(ladder: Ladder) -> void:
+	_ladder = ladder
+	_noise(&"rung", 0.22)
+	var y := ladder.to_local(global_position).y
+	var highest := ladder.highest_step() - 0.05
+	var tween := _begin_scripted_move()
+	if y > highest + 0.4:
+		# From the top: hold the rails, step out over the edge, then lower onto the rungs.
+		_hands.hold_rails(ladder, ladder.height + 0.5)
+		tween.tween_property(self, "global_position", ladder.climb_point(ladder.height + 0.05), 0.75)
+		tween.tween_property(self, "global_position", ladder.climb_point(highest), 0.8)
+	else:
+		tween.tween_property(self, "global_position",
+				ladder.climb_point(clampf(y, 0.05, highest)), 0.5)
+	var yaw := rotation.y + angle_difference(rotation.y, ladder.global_rotation.y)
+	create_tween().tween_property(self, "rotation:y", yaw, 0.6)
+	tween.tween_callback(func() -> void: state = State.LADDER)
+
+
+func _climb_ladder(delta: float) -> void:
+	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("interact"):
+		_leave_ladder(_ladder.global_basis.z * 1.5)
+		return
+	var climb := Input.get_axis("move_back", "move_forward")
+	var y := _ladder.to_local(global_position).y
+	# Pull, reach, pull: the body moves in steps from rung to rung.
+	var pull := absf(sin(PI * y / Ladder.RUNG_SPACING))
+	y += climb * ladder_speed * _pace() * (0.6 + 0.7 * pull) * delta
+	if y >= _ladder.highest_step() and climb > 0.0:
+		_climb_off_top()
+		return
+	if y <= 0.0 and climb < 0.0:
+		_leave_ladder(Vector3.ZERO)
+		return
+	global_position = _ladder.climb_point(y)
+	_lean = sin(PI * y / Ladder.RUNG_SPACING) * 0.018
+	_hands.hold_rungs(_ladder, y + 1.35, delta)
+	var rung := floori(y / Ladder.RUNG_SPACING)
+	if rung != _last_rung:
+		_last_rung = rung
+		_noise(&"rung", 0.18)
+
+
+func _climb_off_top() -> void:
+	var ladder := _ladder
+	var tween := _begin_scripted_move()
+	_hands.hold_rails(ladder, ladder.height + 0.5)
+	tween.tween_property(self, "global_position", ladder.climb_point(ladder.height + 0.05), 0.95)
+	tween.tween_property(self, "global_position", ladder.top_exit(), 0.6)
+	tween.tween_callback(_leave_ladder.bind(Vector3.ZERO))
+
+
+func _leave_ladder(push: Vector3) -> void:
+	_hands.release()
+	_lean = 0.0
+	_ladder = null
+	velocity = push
+	state = State.WALK
+
+
+# --- Hiding ------------------------------------------------------------------
+
+func hide_in(locker: Locker) -> void:
+	_locker = locker
+	_found = false
+	_noise(&"creak_short", 0.25)
+	locker.swing(true, 0.6)
+	var tween := _begin_scripted_move()
+	tween.tween_property(self, "global_position", locker.front_point(), 0.6)
+	# Backs in while turning around to face the door.
+	tween.tween_property(self, "global_position", locker.inside_point(), 0.9)
+	var yaw := rotation.y + angle_difference(rotation.y, locker.global_rotation.y + PI)
+	tween.parallel().tween_property(self, "rotation:y", yaw, 0.9)
+	tween.parallel().tween_property(_head, "rotation:x", 0.0, 0.9)
+	tween.tween_callback(func() -> void: locker.swing(false, 0.5))
+	tween.tween_interval(0.5)
+	tween.tween_callback(func() -> void:
+		_noise(&"latch", 0.15)
+		state = State.HIDE
+		breathing.start())
+
+
+func _update_hiding() -> void:
+	if Input.is_action_just_pressed("jump"):
+		breathing.press()
+	if Input.is_action_just_pressed("flashlight"):
+		equipment.toggle_flashlight()
+	if Input.is_action_just_pressed("hide_item"):
+		equipment.toggle_shown()
+	if Input.is_action_just_pressed("interact"):
+		_leave_locker()
+
+
+func _leave_locker() -> void:
+	var locker := _locker
+	breathing.stop()
+	_noise(&"creak_short", 0.25)
+	locker.swing(true, 0.6)
+	var tween := _begin_scripted_move()
+	tween.tween_interval(0.45)
+	tween.tween_property(self, "global_position", locker.front_point(), 0.8)
+	tween.tween_callback(func() -> void:
+		locker.swing(false, 0.7)
+		_locker = null
+		state = State.WALK)
+
+
+# --- Pistol ------------------------------------------------------------------
+
+func _toggle_pistol() -> void:
+	pistol.toggle()
+	if pistol.drawn and equipment.is_showing_lantern():
+		equipment.toggle_shown()
+
+
+func _shoot() -> void:
+	var aimed := pistol.direction()
+	if not pistol.shoot():
+		return
+	shake(1.0)
+	var spread := AIM_SPREAD if pistol.aiming else HIP_SPREAD
+	var stray := Vector2.from_angle(randf() * TAU) * randf() * spread
+	var side := _camera.global_basis.x * stray.x + _camera.global_basis.y * stray.y
+	var direction := (aimed + side).normalized()
+	var from := _camera.global_position
+	var hit := _ray(from, from + direction * SHOT_RANGE)
+	_recoil += 0.06 if pistol.aiming else 0.09
+	if hit.is_empty():
+		return
+	# Attached to what it hit, so that holes in a door swing along with it.
+	var impact: Node3D = IMPACT.instantiate()
+	hit.collider.add_child(impact)
+	var up := Vector3.RIGHT if absf(hit.normal.y) > 0.9 else Vector3.UP
+	impact.global_transform = Transform3D(Basis.looking_at(hit.normal, up), hit.position)
+
+
+# --- Using things and doors --------------------------------------------------
+
+func _interact(delta: float) -> void:
+	if Input.is_action_just_pressed("flashlight"):
+		equipment.toggle_flashlight()
+	if Input.is_action_just_pressed("hide_item"):
+		equipment.toggle_shown()
+	if Input.is_action_just_pressed("weapon"):
+		_toggle_pistol()
+
+	if _door:
+		_hold_door(delta)
+		return
+	if Input.is_action_just_pressed("hit") and not is_using_menu and pistol.drawn:
+		_shoot()
+
+	var door := Door.from_collider(_focus)
+	if Input.is_action_just_pressed("interact"):
+		if door:
+			_use_door(door)
+		elif _focus is Ladder:
+			_mount_ladder(_focus)
+		elif _focus is Interactable and _focus.can_interact(self):
+			_focus.interact(self)
+	elif pistol.drawn:
+		if Input.is_action_just_pressed("reload"):
+			pistol.reload()
+	elif Input.is_action_just_pressed("peek") and door and door.is_closed():
+		_start_peek(door)
+
+
+func _use_door(door: Door) -> void:
+	if door.locked and door.design in keys:
+		door.unlock()
+		return
+	_door = door
+	_door_hold = 0.0
+
+
+func _hold_door(delta: float) -> void:
+	if global_position.distance_to(_door.global_position) > DOOR_LET_GO_DISTANCE:
+		_let_go_of_door()
+		return
+	if _door.locked:
+		_door.rattle(_is_sneaking())  # Keeps rattling for as long as the handle is held.
+		if not Input.is_action_pressed("interact"):
+			_door = null
+		return
+	if not Input.is_action_pressed("interact"):
+		if _door_hold < DOOR_HOLD_TIME:
+			_door.toggle(global_position, _is_sneaking())
+		_let_go_of_door()
+		return
+	_door_hold += delta
+	if _door_hold >= DOOR_HOLD_TIME and not _door_grabbed:
+		_door_grabbed = true
+		_door.grab(global_position)
+		_grab_distance = clampf(_flat_to_handle().length(), 0.65, 1.0)
+	if _door_grabbed:
+		_door.push(Input.get_axis("move_back", "move_forward"), _is_sneaking(), delta)
+
+
+## While holding a door the player steps along with the handle instead of walking freely.
+func _walk_with_door(delta: float) -> void:
+	var to_handle := _flat_to_handle()
+	var gap := to_handle.length() - _grab_distance
+	var step := to_handle.normalized() * clampf(gap * 8.0, -1.2, 1.2) if absf(gap) > 0.03 \
+			else Vector3.ZERO
+	velocity.x = step.x
+	velocity.z = step.z
+	velocity.y = 0.0 if is_on_floor() else velocity.y - _gravity * delta
+	move_and_slide()
+
+
+func _flat_to_handle() -> Vector3:
+	var offset := _door.handle_point(global_position) - global_position
+	return Vector3(offset.x, 0.0, offset.z)
+
+
+func _let_go_of_door() -> void:
+	_door_grabbed = false
+	_door = null
+
+
+# --- Items -------------------------------------------------------------------
+
+func add_key(design: LockDesign) -> void:
+	if design not in keys:
+		keys.append(design)
+		_hud.add_key(design)
+	_noise(&"pickup", 0.15)
+
+
+## Picks up a light and returns the one that has to be left behind, if any.
+func take_light(item: Equipment.Item) -> Equipment.Item:
+	_noise(&"pickup", 0.15)
+	return equipment.take(item)
+
+
+func take_pistol() -> void:
+	_noise(&"pickup", 0.15)
+	pistol.take()
+	# Goes straight into the hand, unless that would cost the player a lit lantern.
+	if not equipment.is_showing_lantern():
+		pistol.drawn = true
+
+
+func take_magazine() -> void:
+	_noise(&"pickup", 0.15)
+	pistol.add_magazine()
+
+
+# --- Keyholes ----------------------------------------------------------------
+
+func _start_peek(door: Door) -> void:
+	state = State.PEEK
+	velocity = Vector3.ZERO
+	_peek_door = door
+	_peek_look = Vector2.ZERO
+	_peek_ready = false
+	_hands.visible = false
+	equipment.visible = false
+	_peek_camera.global_transform = _camera.global_transform
+	_peek_camera.fov = LOOK_FOV
+	_peek_camera.make_current()
+
+	var view := door.keyhole_view(global_position, false)
+	_peek_tween = create_tween().set_trans(Tween.TRANS_SINE)
+	_peek_tween.tween_property(_peek_camera, "global_transform", view, 0.4)
+	_peek_tween.parallel().tween_property(_peek_camera, "fov", KEYHOLE_FOV, 0.4)
+	_peek_tween.tween_callback(func() -> void:
+		var far_side := door.keyhole_view(global_position, true)
+		_peek_basis = far_side.basis
+		_peek_camera.global_transform = far_side
+		_hud.show_keyhole(true)
+		_peek_ready = true)
+
+
+func _update_peek() -> void:
+	var leave := not _peek_door.is_closed()
+	for action in ["peek", "interact", "move_back", "jump"]:
+		leave = leave or Input.is_action_just_pressed(action)
+	if leave:
+		_peek_tween.kill()
+		_peek_door = null
+		_hud.show_keyhole(false)
+		_hands.visible = true
+		equipment.visible = true
+		_camera.make_current()
+		state = State.WALK
+	elif _peek_ready:
+		_peek_camera.global_basis = _peek_basis \
+				* Basis.from_euler(Vector3(_peek_look.y, _peek_look.x, 0.0))
+
+
+# --- On-screen hints ---------------------------------------------------------
+
+func _update_prompt() -> void:
+	if Engine.get_physics_frames() % 6 != 0:
+		return
+	var icon := HandIcon.Kind.NONE
+	var lines: Array[String] = []
+	if state == State.WALK and not pistol.aiming:
+		if _door_grabbed:
+			pass  # Nothing may block the view through the gap.
+		elif Door.from_collider(_focus) or _focus is Ladder:
+			icon = HandIcon.Kind.USE
+		elif _focus is Interactable:
+			if _focus.can_interact(self):
+				var label: String = _focus.label(self)
+				if label:
+					lines.append(label)
+				else:
+					icon = HandIcon.Kind.USE
+	_hud.show_ammo(pistol.drawn, pistol.loaded)
+	_hud.show_state(icon, "\n".join(lines), state not in [State.PEEK, State.HIDE] and not pistol.aiming and not _door_grabbed)
