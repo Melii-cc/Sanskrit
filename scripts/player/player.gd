@@ -226,8 +226,9 @@ func hurt() -> void:
 
 
 func _pace() -> float:
-	var pace := BROKEN_PACE if health == Health.BROKEN else 1.0
-	return pace * RUSH_PACE if _rush > 0.0 else pace
+	if _rush > 0.0:
+		return RUSH_PACE  # Panic is stronger than any injury, until it wears off.
+	return BROKEN_PACE if health == Health.BROKEN else 1.0
 
 
 ## The enemy caught the player. It hurts, but gives them a few seconds to get away.

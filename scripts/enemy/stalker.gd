@@ -30,6 +30,7 @@ const LISTEN_TIME := 4.0
 const SEARCH_SPOTS := 4
 const STRIKE_DISTANCE := 1.4
 const STRIKE_REACH := 1.9  ## How far away a hit still lands once he has started it.
+const STRIKE_HEIGHT := 1.8  ## How far above or below him he can hit, enough for any spot on stairs.
 const STRIKE_WINDUP := 0.35
 const STRIKE_TIME := 0.8
 const SLOW_TIME := 3.0  ## After a hit he is slowed for this long,
@@ -344,7 +345,7 @@ func _chase(delta: float) -> void:
 		if sees_player and _no_way > NO_WAY_TIME:
 			_enter(State.CUT_OFF)
 			return
-	if sees_player and _no_way == 0.0 and _flat(clue - global_position).length() < STRIKE_DISTANCE:
+	if sees_player and _no_way == 0.0 and _is_within(STRIKE_DISTANCE):
 		_turn_to(clue, delta)
 		if _slow == 0.0:
 			_enter(State.STRIKE)
@@ -352,12 +353,18 @@ func _chase(delta: float) -> void:
 	_follow_path(chase_speed, delta)
 
 
+## Whether his arm gets to the player. Height is separate, so that stairs don't shorten his reach.
+func _is_within(reach: float) -> bool:
+	var way := _player.global_position - global_position
+	return _flat(way).length() < reach and absf(way.y) < STRIKE_HEIGHT
+
+
 func _strike(delta: float) -> void:
 	_turn_to(clue, delta)
 	_timer += delta
 	if _timer >= STRIKE_WINDUP and not _has_struck:
 		_has_struck = true
-		if sees_player and _player.global_position.distance_to(global_position) < STRIKE_REACH:
+		if sees_player and _is_within(STRIKE_REACH):
 			_player.be_hit()
 			_slow = SLOW_TIME
 	elif _timer >= STRIKE_TIME:
