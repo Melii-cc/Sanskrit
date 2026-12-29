@@ -53,6 +53,29 @@ emission_energy_multiplier = 0.35
 material = SubResource("ketchup")
 size = Vector3(0.21, 0.16, 0.24)
 
+[sub_resource type="StandardMaterial3D" id="blood"]
+albedo_color = Color(0.45, 0.012, 0.01, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(0.5, 0.01, 0.01, 1)
+emission_energy_multiplier = 0.22
+
+[sub_resource type="BoxMesh" id="bloody_hand"]
+material = SubResource("blood")
+size = Vector3(0.1, 0.17, 0.11)
+
+[sub_resource type="BoxMesh" id="bloody_claw"]
+material = SubResource("blood")
+size = Vector3(0.028, 0.21, 0.031)
+
+[sub_resource type="BoxMesh" id="bloody_run"]
+material = SubResource("blood")
+size = Vector3(0.026, 0.2, 0.112)
+
+[sub_resource type="BoxMesh" id="bloody_side"]
+material = SubResource("blood")
+size = Vector3(0.102, 0.14, 0.03)
+
 [node name="Stalker" type="CharacterBody3D"]
 collision_layer = 16
 collision_mask = 1
@@ -138,3 +161,71 @@ mesh = SubResource("claw")
 [node name="Claw3" type="MeshInstance3D" parent="Model/ArmRight"]
 transform = Transform3D(1, 0, 0, 0, 0.966, 0.259, 0, -0.259, 0.966, 0.034, -1.13, -0.03)
 mesh = SubResource("claw")
+
+[node name="Blood" type="Node3D" parent="Model/ArmLeft"]
+
+[node name="Hand" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.975, 0)
+mesh = SubResource("bloody_hand")
+
+[node name="RunA" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.024, -0.82, 0)
+mesh = SubResource("bloody_run")
+
+[node name="RunB" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.018, -0.87, 0)
+mesh = SubResource("bloody_run")
+
+[node name="SideA" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.86, -0.03)
+mesh = SubResource("bloody_side")
+
+[node name="SideB" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.84, 0.024)
+mesh = SubResource("bloody_side")
+
+[node name="Claw1" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 0.9659, 0.259, 0, -0.259, 0.9659, -0.034, -1.13, -0.03)
+mesh = SubResource("bloody_claw")
+
+[node name="Claw2" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 0.9659, 0.259, 0, -0.259, 0.9659, 0, -1.13, -0.03)
+mesh = SubResource("bloody_claw")
+
+[node name="Claw3" type="MeshInstance3D" parent="Model/ArmLeft/Blood"]
+transform = Transform3D(1, 0, 0, 0, 0.9659, 0.259, 0, -0.259, 0.9659, 0.034, -1.13, -0.03)
+mesh = SubResource("bloody_claw")
+
+[node name="Blood" type="Node3D" parent="Model/ArmRight"]
+
+[node name="Hand" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.975, 0)
+mesh = SubResource("bloody_hand")
+
+[node name="RunA" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, -0.024, -0.82, 0)
+mesh = SubResource("bloody_run")
+
+[node name="RunB" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0.018, -0.87, 0)
+mesh = SubResource("bloody_run")
+
+[node name="SideA" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.86, -0.03)
+mesh = SubResource("bloody_side")
+
+[node name="SideB" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 1, -0, 0, 0, 1, 0, -0.84, 0.024)
+mesh = SubResource("bloody_side")
+
+[node name="Claw1" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 0.9659, 0.259, 0, -0.259, 0.9659, -0.034, -1.13, -0.03)
+mesh = SubResource("bloody_claw")
+
+[node name="Claw2" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 0.9659, 0.259, 0, -0.259, 0.9659, 0, -1.13, -0.03)
+mesh = SubResource("bloody_claw")
+
+[node name="Claw3" type="MeshInstance3D" parent="Model/ArmRight/Blood"]
+transform = Transform3D(1, 0, 0, 0, 0.9659, 0.259, 0, -0.259, 0.9659, 0.034, -1.13, -0.03)
+mesh = SubResource("bloody_claw")

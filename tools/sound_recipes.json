@@ -11,6 +11,8 @@
 	"door fast close.mp3": {"name": "door_slam", "mode": "single", "floor": 50},
 	"unlock door with key.mp3": {"name": "door_unlock", "mode": "single", "from": 0.72, "to": 1.95, "floor": 30},
 	"the sound after the syringe. i think its like an ouch.mp3": {"name": "ouch", "mode": "single", "floor": 45},
+	"stab knife sound. make a bit faster maybe.mp3": {"name": "stab", "mode": "single", "longest": 1.3, "fade_out": 0.25},
+	"rattling on a locked door without a key.mp3": {"name": "rattle", "gap": 0.35, "rise": 7, "longest": 0.42},
 	"player hit.mp3": {"name": "player_hit", "mode": "single", "floor": 45},
 	"click in menu.mp3": [
 		{"name": "ui_click", "mode": "single", "floor": 40},

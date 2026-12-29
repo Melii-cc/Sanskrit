@@ -3,9 +3,6 @@ extends Node
 ## Measures how loud the real microphone is. Only listens between start() and stop(), and
 ## keeps nothing but the current loudness.
 
-## Used when a device with this in its name exists, otherwise the system's default microphone.
-@export var preferred_device := "WO Mic"
-
 const SILENCE_DB := -75.0  ## Below this nothing is connected, or it is muted.
 const HEADROOM_DB := 6.0  ## This much above the background noise still counts as quiet.
 const RANGE_DB := 30.0  ## From there it takes this much more to reach full loudness.
@@ -17,17 +14,20 @@ var _listening := false
 var _background := INF
 
 
+func _ready() -> void:
+	Settings.changed.connect(func() -> void:
+		if _listening and AudioServer.input_device != Settings.device(&"microphone"):
+			stop()
+			start())
+
+
 func start() -> void:
 	level = 0.0
 	is_heard = false
 	_background = INF
 	if not ProjectSettings.get_setting("audio/driver/enable_input"):
 		return
-	var device := "Default"
-	for name_found in AudioServer.get_input_device_list():
-		if name_found.containsn(preferred_device):
-			device = name_found
-	AudioServer.input_device = device
+	AudioServer.input_device = Settings.device(&"microphone")
 	_listening = AudioServer.set_input_device_active(true) == OK
 
 

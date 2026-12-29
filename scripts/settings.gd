@@ -9,10 +9,12 @@ enum Vision { NORMAL, PROTANOPIA, DEUTERANOPIA, TRITANOPIA, ACHROMATOPSIA }
 const FILE := "user://settings.cfg"
 const SECTION := "settings"
 const NAMES: Array[StringName] = [&"fullscreen", &"hide_blood", &"shadows", &"pixel_filter", &"pixel_strength", &"vision",
-		&"volume", &"music", &"ambience", &"effects"]
+		&"volume", &"music", &"ambience", &"effects", &"microphone", &"speakers"]
 const PIXEL_SIZES: Array[float] = [1.0, 2.0, 3.0, 13.0]  ## By strength, see ps2_filter.gdshader.
 const LEVELS: Array[int] = [40, 24, 16, 7]
 const BUSES := {&"volume": &"Master", &"music": &"Music", &"ambience": &"Ambience", &"effects": &"SFX"}
+const DEFAULT_DEVICE := "Default"  ## Whatever the system uses.
+const LIKED_MICROPHONE := "WO Mic"  ## Used if there is one, until another is chosen.
 const HAD_SHADOW := &"had_shadow"  ## Marks lights whose shadow has been turned off here.
 
 var fullscreen := false
@@ -26,6 +28,9 @@ var volume := 1.0
 var music := 1.0
 var ambience := 1.0
 var effects := 1.0
+## Names of sound devices. An empty name means that nothing has been chosen yet.
+var microphone := ""
+var speakers := ""
 
 
 func _ready() -> void:
@@ -54,7 +59,31 @@ func change(setting: StringName, value: Variant) -> void:
 	changed.emit()
 
 
+## All devices to choose from. [param setting] is "microphone" or "speakers".
+func devices(setting: StringName) -> Array[String]:
+	var found: Array[String] = []
+	found.assign(AudioServer.get_input_device_list() if setting == &"microphone" else AudioServer.get_output_device_list())
+	if DEFAULT_DEVICE not in found:
+		found.push_front(DEFAULT_DEVICE)
+	return found
+
+
+## The one that is really used. A chosen device that is not plugged in right now is kept in mind.
+func device(setting: StringName) -> String:
+	var found := devices(setting)
+	var wanted: String = get(setting)
+	if wanted in found:
+		return wanted
+	if setting == &"microphone" and wanted.is_empty():
+		for name_found in found:
+			if name_found.containsn(LIKED_MICROPHONE):
+				return name_found
+	return DEFAULT_DEVICE
+
+
 func _apply() -> void:
+	if speakers and AudioServer.output_device != device(&"speakers"):
+		AudioServer.output_device = device(&"speakers")
 	Palette.use(vision)
 	_fill_screen()
 	RenderingServer.global_shader_parameter_set(&"color_vision", int(vision))

@@ -68,8 +68,9 @@ func show_item(item: ItemInfo) -> void:
 	_model.add_child(node)
 	var bounds := _bounds_of(node)
 	var fit := ITEM_SIZE / maxf(bounds.get_longest_axis_size(), 0.001)
-	node.scale = Vector3.ONE * fit
-	node.position = -bounds.get_center() * fit
+	var turn := node.basis
+	node.basis = turn.scaled(Vector3.ONE * fit)
+	node.position = -(turn * bounds.get_center()) * fit
 	_tilt = TILTS[item.kind]
 	_model.scale = Vector3.ONE * 0.01
 	_model.position.x = 0.25
@@ -125,7 +126,10 @@ func _process(delta: float) -> void:
 ## The box around all meshes, as seen by [param root].
 func _bounds_of(root: Node3D) -> AABB:
 	var bounds := AABB()
-	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root)
+	for mesh: MeshInstance3D in meshes:
 		if not mesh.mesh:
 			continue
 		var place := Transform3D.IDENTITY

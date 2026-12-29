@@ -79,4 +79,5 @@ func make_model() -> Node3D:
 		node.picture = picture
 	elif node is HockeyMask:
 		node.design = mask
+		node.rotation.y = PI  # Its front comes first.
 	return node

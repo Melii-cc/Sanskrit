@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 name = "Mask 4"
-description = "Somebody drew a mouth on it, with a finger. Stand still in it, and you are one of them."
+description = "Somebody drew a purple mouth on it, with a finger. Stand still in it, and you are one of them."
 kind = 3
 model = "res://scenes/items/mask_model.tscn"
 mask = 4

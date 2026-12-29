@@ -61,14 +61,17 @@ The texts of bandages, syringes, wrench and knife are in the folder `items`.
 | --- | --- |
 | Lamps | `scripts/world/ceiling_lamp.gd` on a Node3D at the ceiling. `kind`: fluorescent or hanging. `trouble`: how often it flickers |
 | Light without lamps | The `Shade...` probes in the level keep the inside of buildings dark. Nothing depends on where the player is |
-| Mannequins | `scenes/world/mannequin_1.tscn` to `mannequin_3.tscn`. `design` 1 to 4 is the mask |
+| Mannequins | `scenes/world/mannequin_1.tscn` to `mannequin_3.tscn`. `design` 1 to 4 is the mask, each with signs in its own colour |
 | Furniture | `scenes/world/furniture` |
 | Wall colours and wallpapers | `shaders/rooms.gdshader`, by the position of each room |
+| Closets | `scenes/world/furniture/wardrobe.tscn`. Items go on its shelf, 0.94 m above its base. They can only be taken while it is open |
+| Fog | The Environment node, for outside. `CLEARER` and `DARKER` in `scripts/player/surroundings.gd` change it inside |
+| Grass, bushes, small trees | The Undergrowth node. `keep_free` lists the places where nothing grows |
 | Wood around the map | The Forest node. The invisible wall is the node Edge, on layer 7, which only stops the player |
 
 ## The way through the demo
 
-Wrench (yard), boards of the shed, hand key, hand door on the first floor, star key, star doors to the side
+Wrench (table in the right room of the house, next to the eye key), boards of the shed, hand key, hand door on the first floor, star key, star doors to the side
 building, boards of its storeroom, heart key, heart door on the second floor, ladder to the roof.
 There `scenes/story/ending.tscn` lies in the opening of the edge: +Z leads out, `drop` is the height. It erases
 the run, and the credits lead back to the main menu.

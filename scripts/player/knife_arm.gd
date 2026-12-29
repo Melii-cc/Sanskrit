@@ -4,6 +4,8 @@ extends Node3D
 
 const TIME := 0.85
 const HIT := 0.2  ## The moment the blade goes in,
+const SOUND_START := 0.1  ## The sound begins with the blade cutting through the air.
+const SOUND_PITCH := 1.25
 const LET_GO := 0.42  ## and the one the hand comes off it.
 ## Where the hand is over time: moment, position, rotation.
 const MOVES := [
@@ -19,6 +21,7 @@ var is_active := false
 
 var _time := 0.0
 var _on_hit := Callable()
+var _has_sounded := false
 
 @onready var _knife: Node3D = $Knife
 
@@ -34,6 +37,7 @@ func stab(on_hit: Callable) -> void:
 	visible = true
 	_knife.visible = true
 	_time = 0.0
+	_has_sounded = false
 	_on_hit = on_hit
 	_pose()
 
@@ -43,6 +47,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	_pose()
+	if _time >= SOUND_START and not _has_sounded:
+		_has_sounded = true
+		Sounds.play_flat(&"stab", 0.6, SOUND_PITCH)
 	if _time >= HIT and _on_hit.is_valid():
 		var on_hit := _on_hit
 		_on_hit = Callable()

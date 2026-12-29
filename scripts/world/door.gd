@@ -201,7 +201,7 @@ func gap_interest() -> float:
 func rattle(quietly := false) -> void:
 	if _rattle and _rattle.is_running():
 		return
-	Sounds.make_noise(to_global(HANDLE), 0.25 if quietly else 0.6, HEARD_FROM)
+	Sounds.play(&"rattle", to_global(HANDLE), 0.25 if quietly else 0.6, true, HEARD_FROM)
 	_rattle = create_tween()
 	for i in 6:
 		var side := 1.0 if i % 2 == 0 else -1.0
@@ -209,7 +209,7 @@ func rattle(quietly := false) -> void:
 		_rattle.parallel().tween_property(_handle, "rotation_degrees:z", -18.0 - side * 14.0, 0.045)
 	_rattle.tween_property(_panel, "rotation_degrees:y", 0.0, 0.05)
 	_rattle.parallel().tween_property(_handle, "rotation_degrees:z", 0.0, 0.1)
-	_rattle.tween_interval(0.15)
+	_rattle.tween_interval(0.25)
 
 
 ## Camera placement for peeking, on the viewer's side of the keyhole or just past it.

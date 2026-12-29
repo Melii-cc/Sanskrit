@@ -19,6 +19,7 @@ const FLOOR_TIME := 35.0  ## After this long on one floor, the others are twice 
 const FLOOR_WORTH := 30.0  ## Floors with fewer tiles than this are less interesting.
 const FLOOR_MIN_AREA := 6.0  ## Square metres. Smaller surfaces are furniture, not floors.
 const FLOOR_GAP := 0.6  ## Height between surfaces that makes them different floors.
+const CEILING := 4.0  ## Whatever is no further than this above a tile makes it count as indoors.
 const FLOOR_REACH := 0.8  ## Points this far below a floor still count as being on it.
 
 var block_size := 2.0
@@ -366,6 +367,18 @@ func most_doubtful(from: Vector3) -> int:
 			best = i
 			best_score = score
 	return best
+
+
+## Any tile he can get to with something overhead, so inside of a building. Or -1.
+func random_indoors() -> int:
+	var space := _walkable.get_world_3d().direct_space_state
+	var found: Array[int] = []
+	for i in places.size():
+		if reachable[i]:
+			var from := _spots[i] + Vector3.UP
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * CEILING, 1)):
+				found.append(i)
+	return found.pick_random() if not found.is_empty() else -1
 
 
 ## Up to [param count] tiles within two of [param around], the most doubtful first.

@@ -16,6 +16,9 @@ const STEP_OFF := 1.05  ## Climbing stops this far below the top, with the hands
 		if is_node_ready():
 			_build()
 
+## Whether the enemy uses it. Wherever only such ladders lead, the player is safe from him.
+@export var for_enemy := true
+
 @export var material: Material
 
 

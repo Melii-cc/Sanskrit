@@ -107,7 +107,7 @@ func make_noise(at: Vector3, loudness: float, tiles := 0) -> void:
 
 
 static func volume_of(loudness: float) -> float:
-	return linear_to_db(clampf(loudness, 0.03, 1.0)) + VOLUME_DB
+	return linear_to_db(clampf(loudness, 0.002, 1.0)) + VOLUME_DB
 
 
 ## Plays a sound at a point in the world. The enemy's own sounds pass false for [param by_player], so

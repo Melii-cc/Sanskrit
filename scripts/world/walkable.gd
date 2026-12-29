@@ -153,9 +153,9 @@ func _new_mesh() -> NavigationMesh:
 	return mesh
 
 
-## Joins the floors at both ends of a ladder.
+## Joins the floors at both ends of a ladder, unless he is not to use it.
 func _link(ladder: Ladder) -> void:
-	if _links.has(ladder):
+	if _links.has(ladder) or not ladder.for_enemy:
 		return
 	for map: RID in [get_navigation_map(), _free_map]:
 		var link := NavigationLink3D.new()

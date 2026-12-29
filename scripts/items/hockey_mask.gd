@@ -2,7 +2,7 @@
 class_name HockeyMask
 extends MeshInstance3D
 ## An old hockey mask, bent around a face that looks along -Z. The origin is its middle.
-## There are four of them, each with other red marks: assets/textures/mask_1.png to mask_4.png.
+## There are four of them, each with marks of its own shape and color: assets/textures/mask_1.png to mask_4.png.
 
 const SIZE := Vector2(0.19, 0.25)
 const DEPTH := 0.075  ## How far its middle sticks out.

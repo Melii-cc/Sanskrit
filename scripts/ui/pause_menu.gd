@@ -9,7 +9,7 @@ signal reset_requested
 signal quit_requested
 
 enum Page { MAIN, SETTINGS }
-enum Kind { BUTTON, SWITCH, CHOICE, DROPDOWN, SLIDER }
+enum Kind { BUTTON, SWITCH, CHOICE, DROPDOWN, SLIDER, DEVICE }
 
 
 class Row:
@@ -33,6 +33,9 @@ const FOOT := 13.0  ## Room for the hints at the bottom.
 const TAB_HEIGHT := 12.0
 const ROW := 11.0
 const CHOICE_ROW := 9.0
+const DEVICE_WIDTH := 116.0  ## Names of sound devices are long,
+const DEVICE_LIST_WIDTH := 172.0  ## and even longer in full.
+const LIST_ROWS := 7  ## More choices than this have to be scrolled through.
 const SLIDER_WIDTH := 58.0
 const SLIDER_STEP := 0.05
 const SURE_TIME := 4.0  ## Seconds to press again before a run is thrown away.
@@ -56,7 +59,8 @@ var _tabs: Array = [
 		Row.new("Colorblindness", Kind.DROPDOWN, &"vision",
 				["Off", "Protanopia", "Deuteranopia", "Tritanopia", "Achromatopsia"] as Array[String])],
 	[Row.new("General volume", Kind.SLIDER, &"volume"), Row.new("Music", Kind.SLIDER, &"music"),
-		Row.new("Ambience", Kind.SLIDER, &"ambience"), Row.new("Sound effects", Kind.SLIDER, &"effects")],
+		Row.new("Ambience", Kind.SLIDER, &"ambience"), Row.new("Sound effects", Kind.SLIDER, &"effects"),
+		Row.new("Microphone", Kind.DEVICE, &"microphone"), Row.new("Output", Kind.DEVICE, &"speakers")],
 	[Row.new("Reset run", Kind.BUTTON, &"reset"), Row.new("View file path of the saved run", Kind.BUTTON, &"path")],
 ]
 var _folder := Row.new("Open its folder", Kind.BUTTON, &"folder")  ## Joins the last tab with the path.
@@ -64,6 +68,7 @@ var _only_settings := false  ## There is no run that could be resumed or reset.
 var _shows_path := false
 var _drop_open := false
 var _drop_choice := 0
+var _drop_from := 0  ## The first choice in the list that can be seen.
 var _dragging := false
 var _sure := 0.0
 var _cursor := Vector2.ZERO
@@ -165,6 +170,7 @@ func _step(event: InputEvent) -> void:
 	if down != 0:
 		if _drop_open:
 			_drop_choice = posmod(_drop_choice + down, _chosen().choices.size())
+			_scroll_list()
 			Sounds.play_flat(&"ui_click", 0.4, 1.4)
 		else:
 			_choose(posmod(row + down, rows().size()))
@@ -243,6 +249,25 @@ func _show_tab(new_tab: int) -> void:
 	row = 0
 	_drop_open = false
 	_sure = 0.0
+	for each: Row in rows():
+		if each.kind == Kind.DEVICE:
+			each.choices = Settings.devices(each.setting)  # They come and go.
+
+
+## Which of its choices a row stands on.
+func _value_of(which: Row) -> int:
+	if which.kind == Kind.DEVICE:
+		return maxi(which.choices.find(Settings.device(which.setting)), 0)
+	return int(Settings.get(which.setting))
+
+
+func _choose_value(which: Row, index: int) -> void:
+	_change(which, which.choices[index] if which.kind == Kind.DEVICE else index)
+
+
+func _scroll_list() -> void:
+	_drop_from = clampi(_drop_from, _drop_choice - LIST_ROWS + 1, _drop_choice)
+	_drop_from = clampi(_drop_from, 0, maxi(_chosen().choices.size() - LIST_ROWS, 0))
 
 
 ## F, Space or a click on the chosen row.
@@ -255,11 +280,12 @@ func _press() -> void:
 			_shift_value(1)
 		Kind.CHOICE:
 			_change(chosen, (int(Settings.get(chosen.setting)) + 1) % chosen.choices.size())
-		Kind.DROPDOWN:
+		Kind.DROPDOWN, Kind.DEVICE:
 			if _drop_open:
-				_change(chosen, _drop_choice)
+				_choose_value(chosen, _drop_choice)
 			else:
-				_drop_choice = Settings.get(chosen.setting)
+				_drop_choice = _value_of(chosen)
+				_scroll_list()
 				Sounds.play_flat(&"ui_click", 0.4)
 			_drop_open = not _drop_open
 
@@ -291,8 +317,8 @@ func _shift_value(step: int) -> void:
 	match chosen.kind:
 		Kind.SWITCH:
 			_change(chosen, not value)
-		Kind.CHOICE, Kind.DROPDOWN:
-			_change(chosen, clampi(int(value) + step, 0, chosen.choices.size() - 1))
+		Kind.CHOICE, Kind.DROPDOWN, Kind.DEVICE:
+			_choose_value(chosen, clampi(_value_of(chosen) + step, 0, chosen.choices.size() - 1))
 		Kind.SLIDER:
 			_change(chosen, clampf(snappedf(float(value) + step * SLIDER_STEP, SLIDER_STEP), 0.0, 1.0))
 
@@ -340,7 +366,8 @@ func _row_at(point: Vector2) -> int:
 
 func _value_rect(index: int) -> Rect2:
 	var rect := _row_rect(index)
-	return Rect2(rect.end.x - 74.0, rect.position.y, 70.0, ROW)
+	var width := DEVICE_WIDTH if rows()[index].kind == Kind.DEVICE else 70.0
+	return Rect2(rect.end.x - 4.0 - width, rect.position.y, width, ROW)
 
 
 func _slider_rect(index: int) -> Rect2:
@@ -351,16 +378,17 @@ func _slider_rect(index: int) -> Rect2:
 ## Opens upwards if there is no room below.
 func _drop_rect() -> Rect2:
 	var value := _value_rect(row)
-	var height := _chosen().choices.size() * CHOICE_ROW + 4.0
+	var height := mini(_chosen().choices.size(), LIST_ROWS) * CHOICE_ROW + 4.0
 	var top := value.end.y
 	if top + height > size.y - 2.0:
-		top = value.position.y - height
-	return Rect2(value.position.x, top, value.size.x, height)
+		top = maxf(value.position.y - height, 2.0)
+	var width := DEVICE_LIST_WIDTH if _chosen().kind == Kind.DEVICE else value.size.x
+	return Rect2(value.end.x - width, top, width, height)
 
 
 func _choice_at(point: Vector2) -> int:
 	var rect := _drop_rect().grow(-2.0)
-	return clampi(floori((point.y - rect.position.y) / CHOICE_ROW), 0, _chosen().choices.size() - 1) \
+	return clampi(floori((point.y - rect.position.y) / CHOICE_ROW) + _drop_from, 0, _chosen().choices.size() - 1) \
 			if rect.has_point(point) else -1
 
 
@@ -438,10 +466,10 @@ func _draw_row(index: int) -> void:
 			draw_rect(box, INK.darkened(0.2) if is_on else DIM)
 			draw_rect(box.grow(-1.0), Palette.highlight.darkened(0.45) if is_on else Color(0.05, 0.05, 0.05))
 			draw_rect(Rect2(box.position + Vector2(8.0 if is_on else 1.0, 1.0), Vector2(5, 5)), INK if is_on else DIM)
-		Kind.CHOICE, Kind.DROPDOWN:
-			var value: int = Settings.get(which.setting)
-			var word := which.choices[value]
+		Kind.CHOICE, Kind.DROPDOWN, Kind.DEVICE:
+			var value := _value_of(which)
 			var area := _value_rect(index)
+			var word := _shorten(which.choices[value], area.size.x - 24.0)
 			PixelText.draw_line_at(self, word, Vector2(roundf(area.get_center().x - PixelText.line_width(word) * 0.5), y),
 					Palette.highlight if chosen else color)
 			if which.kind == Kind.CHOICE:
@@ -465,12 +493,28 @@ func _draw_drop() -> void:
 	var rect := _drop_rect()
 	draw_rect(rect, INK)
 	draw_rect(rect.grow(-1.0), Color(0.03, 0.03, 0.035))
-	for i in _chosen().choices.size():
-		var y := rect.position.y + 2.0 + i * CHOICE_ROW
+	var choices := _chosen().choices
+	for i in range(_drop_from, mini(_drop_from + LIST_ROWS, choices.size())):
+		var y := rect.position.y + 2.0 + (i - _drop_from) * CHOICE_ROW
 		if i == _drop_choice:
 			draw_rect(Rect2(rect.position.x + 1.0, y, rect.size.x - 2.0, CHOICE_ROW), Color(INK, 0.17))
-		PixelText.draw_line_at(self, _chosen().choices[i], Vector2(rect.position.x + 5.0, y + 2.0),
+		PixelText.draw_line_at(self, _shorten(choices[i], rect.size.x - 14.0), Vector2(rect.position.x + 5.0, y + 2.0),
 				Palette.highlight if i == _drop_choice else INK.darkened(0.25))
+	# Small arrows where the list goes on.
+	for i in 3:
+		if _drop_from > 0:
+			draw_rect(Rect2(rect.end.x - 8.0 + i, rect.position.y + 5.0 - i, 5 - i * 2, 1), INK)
+		if _drop_from + LIST_ROWS < choices.size():
+			draw_rect(Rect2(rect.end.x - 8.0 + i, rect.end.y - 6.0 + i, 5 - i * 2, 1), INK)
+
+
+## Cuts off what does not fit into [param width] dots.
+static func _shorten(text: String, width: float) -> String:
+	if PixelText.line_width(text) <= width:
+		return text
+	while text and PixelText.line_width(text + "..") > width:
+		text = text.left(-1)
+	return text.strip_edges() + ".."
 
 
 ## Breaks the path after its backslashes, so that every line can be read.

@@ -31,7 +31,7 @@ var _backdrop_tween: Tween
 @onready var _corner: PixelText = $Screen/CornerText
 @onready var _ammo: AmmoBlocks = $Screen/Ammo
 @onready var _keys: HBoxContainer = $Screen/Keys
-@onready var mask: MaskView = $Screen/MaskView
+@onready var mask: MaskView = $MaskView
 @onready var _meter: SoundMeter = $Screen/SoundMeter
 @onready var pickups: PickupList = $Screen/Pickups
 @onready var dialog: DialogBox = $Screen/Dialog
@@ -184,6 +184,9 @@ func fall_apart(by_monster := false) -> void:
 	for part: CanvasItem in _screen.get_children():
 		part.visible = false
 		part.process_mode = Node.PROCESS_MODE_DISABLED
+	mask.is_worn = false
+	mask.visible = false
+	mask.process_mode = Node.PROCESS_MODE_DISABLED
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_shard_picture.visible = true
 	_shard_picture.material.set_shader_parameter(&"falling", true)

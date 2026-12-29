@@ -4,6 +4,7 @@ extends Node3D
 ## to mask_view.gd.
 
 signal finished
+signal taken_off  ## The old one is off, and the new one comes next.
 
 const TIME := 1.5
 ## Where the mask is over time: moment, position, rotation. It is turned over on the way to the face.
@@ -21,6 +22,7 @@ var is_active := false
 
 var _next: ItemInfo
 var _time := 0.0
+var _puts_on := false
 var _has_sounded := false
 
 @onready var _model: HockeyMask = $Model
@@ -32,16 +34,23 @@ func _ready() -> void:
 	visible = false
 
 
-## Puts on [param item], in place of the one worn now. Null only takes that one off.
+## Puts on [param item]. If there is one on the face already, that one comes off first. Null only takes
+## it off.
 func change(item: ItemInfo) -> void:
 	_next = item
+	_begin(worn == null)
+
+
+func _begin(puts_on: bool) -> void:
+	_puts_on = puts_on
 	is_active = true
-	_time = 0.0
+	# The view through the old one fades first.
+	_time = 0.0 if puts_on else -MaskView.SLIDE_TIME
 	_has_sounded = false
-	_model.design = (item if item else worn).mask
+	_model.design = (_next if puts_on else worn).mask
 	Viewmodel.prepare(self)
 	visible = true
-	_pose(0.0 if item else TIME)
+	_pose(0.0 if puts_on else TIME)
 
 
 ## Without an animation.
@@ -60,13 +69,19 @@ func _physics_process(delta: float) -> void:
 	if not is_active:
 		return
 	_time += delta
-	_pose(_time if _next else TIME - _time)
-	if not _has_sounded and _time > (0.95 if _next else 0.05):
+	_pose(_time if _puts_on else TIME - maxf(_time, 0.0))
+	if not _has_sounded and _time > (0.95 if _puts_on else 0.05):
 		_has_sounded = true
 		Sounds.play(&"hat", global_position, 0.1)
-	if _time >= TIME:
-		wear(_next)
-		finished.emit()
+	if _time < TIME:
+		return
+	if not _puts_on and _next:
+		worn = null
+		taken_off.emit()
+		_begin(true)
+		return
+	wear(_next)
+	finished.emit()
 
 
 func _pose(time: float) -> void:

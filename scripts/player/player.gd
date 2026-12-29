@@ -34,6 +34,8 @@ const DOOR_LEAN_ROOM := 0.2  ## Space kept between the face and whatever is in f
 
 const BROKEN_PACE := 0.4  ## Share of the normal speed that is left when broken.
 const RUSH_PACE := 2.3  ## How much faster panic makes the player after a hit from the enemy,
+const RAIL_GRIP := 0.85  ## The highest the hands get on the rails, above the floor at the top.
+const HAND_HEIGHT := 1.35  ## Where they are on a ladder, above the feet.
 const RUSH_TIME := 4.0  ## and for how many seconds.
 const STAB_PACE := 1.3  ## The same after a stab.
 const STAB_PACE_TIME := 2.0
@@ -61,7 +63,6 @@ const KEYHOLE_FOV := 50.0
 @export var walk_speed := 2.1
 @export var crouch_speed := 1.05
 @export var acceleration := 6.5  ## Low, so that setting off and stopping take effort.
-@export var jump_speed := 3.2
 @export var ladder_speed := 1.15
 
 @export_group("Look")
@@ -155,9 +156,9 @@ func _ready() -> void:
 	_treatment.finished.connect(_finish_treatment)
 	_hat.finished.connect(func() -> void: state = State.WALK)
 	_mask.finished.connect(func() -> void:
-		mask = _mask.worn
-		_hud.mask.is_worn = mask != null
+		_look_through_mask()
 		state = State.WALK)
+	_mask.taken_off.connect(func() -> void: mask = null)
 	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
 	# The rest of the level may not be ready yet.
 	_run.begin.call_deferred(self)
@@ -273,7 +274,7 @@ func poses_as_mannequin() -> bool:
 func _is_doing_something() -> bool:
 	if state != State.WALK or Vector2(velocity.x, velocity.z).length() > 0.05 or not is_on_floor():
 		return true
-	for action: StringName in [&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"interact",
+	for action: StringName in [&"move_forward", &"move_back", &"move_left", &"move_right", &"interact",
 			&"peek", &"flashlight", &"hide_item", &"weapon", &"reload", &"hit", &"aim"]:
 		if Input.is_action_pressed(action) and not (is_using_menu and action == &"hit"):
 			return true
@@ -312,10 +313,7 @@ func hurt(by_monster := false) -> void:
 	elif state == State.PEEK:
 		_stop_peeking()
 	elif state == State.HEAL:
-		_treatment.cancel()  # Nothing is used up.
-		_hat.cancel()
-		_mask.cancel()
-		state = State.WALK
+		_free_hands()
 	if health == Health.BROKEN:
 		_die(by_monster)
 		return
@@ -359,10 +357,7 @@ func fight_back(enemy: Stalker) -> bool:
 	if state == State.TALK:
 		_hud.dialog.close()
 	elif state == State.HEAL:
-		_treatment.cancel()
-		_hat.cancel()
-		_mask.cancel()
-		state = State.WALK
+		_free_hands()
 	elif state == State.PEEK:
 		_stop_peeking()
 	if state == State.WALK:
@@ -478,6 +473,7 @@ func _look(motion: Vector2) -> void:
 	if pistol.aiming:
 		motion *= 0.6
 	_motion.turned(motion)
+	_hud.mask.turned(motion / mouse_sensitivity)
 	rotate_y(-motion.x)
 	_head.rotation.x = clampf(_head.rotation.x - motion.y, -1.5, 1.5)
 	if state == State.HIDE:
@@ -518,9 +514,6 @@ func _walk(delta: float) -> void:
 	else:
 		velocity.y -= _gravity * delta
 		_fall_speed = -velocity.y
-
-	if on_floor and not is_crouching and Input.is_action_just_pressed("jump"):
-		velocity.y = jump_speed
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var speed := crouch_speed if is_crouching or pistol.aiming else walk_speed
@@ -597,12 +590,13 @@ func _mount_ladder(ladder: Ladder) -> void:
 	var highest := ladder.highest_step() - 0.05
 	var tween := _begin_scripted_move()
 	if y > highest + 0.4:
-		# From the top: turn around while stepping out over the edge. Only then do the hands come up to
-		# the rails, or the arms would be seen from their open ends. Then lower onto the rungs.
+		# From the top: turn around while stepping out over the edge. Then the hands take the rails, and
+		# go down along with the body until they reach the rungs.
 		tween.tween_property(self, "global_position", ladder.climb_point(ladder.height + 0.05), 0.75)
-		tween.tween_method(func(y_hands: float) -> void: _hands.hold_rails(ladder, y_hands),
-				ladder.height - 0.2, ladder.height + 0.5, 0.22)
-		tween.tween_property(self, "global_position", ladder.climb_point(highest), 0.8)
+		tween.parallel().tween_property(_head, "rotation:x", -0.3, 0.75)
+		tween.tween_callback(_hold_rails.bind(ladder.height + 0.05))
+		tween.tween_interval(Hands.SWITCH_TIME)
+		tween.tween_method(_slide_on_ladder, ladder.height + 0.05, highest, 0.9)
 	else:
 		tween.tween_property(self, "global_position",
 				ladder.climb_point(clampf(y, 0.05, highest)), 0.5)
@@ -628,7 +622,7 @@ func _climb_ladder(delta: float) -> void:
 		return
 	global_position = _ladder.climb_point(y)
 	_lean = sin(PI * y / Ladder.RUNG_SPACING) * 0.018
-	_hands.hold_rungs(_ladder, y + 1.35, delta)
+	_hands.hold_rungs(_ladder, y + HAND_HEIGHT, delta)
 	var rung := floori(y / Ladder.RUNG_SPACING)
 	if rung != _last_rung:
 		_last_rung = rung
@@ -638,11 +632,19 @@ func _climb_ladder(delta: float) -> void:
 func _climb_off_top() -> void:
 	var ladder := _ladder
 	var tween := _begin_scripted_move()
-	_hands.hold_rails(ladder, ladder.height + 0.5)
-	tween.tween_property(self, "global_position", ladder.climb_point(ladder.height + 0.05), 0.95)
+	tween.tween_method(_slide_on_ladder, ladder.to_local(global_position).y, ladder.height + 0.05, 0.95)
 	tween.tween_callback(_hands.release)
 	tween.tween_property(self, "global_position", ladder.top_exit(), 0.6)
 	tween.tween_callback(_leave_ladder.bind(Vector3.ZERO))
+
+
+func _slide_on_ladder(y: float) -> void:
+	global_position = _ladder.climb_point(y)
+	_hold_rails(y)
+
+
+func _hold_rails(y: float) -> void:
+	_hands.hold_rails(_ladder, minf(y + HAND_HEIGHT, _ladder.height + RAIL_GRIP))
 
 
 func _leave_ladder(push: Vector3) -> void:
@@ -854,7 +856,23 @@ func change_hat() -> void:
 ## Puts a mask on, or takes it off if it is the one the player wears.
 func change_mask(item: ItemInfo) -> void:
 	state = State.HEAL
+	_hud.mask.is_worn = false
 	_mask.change(null if item == mask else item)
+
+
+## The view narrows to the eye holes of whatever mask is on the face now.
+func _look_through_mask() -> void:
+	mask = _mask.worn
+	_hud.mask.is_worn = mask != null
+
+
+## Drops whatever both hands are doing. Nothing is used up.
+func _free_hands() -> void:
+	_treatment.cancel()
+	_hat.cancel()
+	_mask.cancel()
+	_look_through_mask()
+	state = State.WALK
 
 
 # --- Pistol ------------------------------------------------------------------
@@ -1075,9 +1093,8 @@ func restore(data: Dictionary, saved_health: int) -> void:
 	_hat.wear(data.get("hat", false))
 	for item in items:
 		if item.mask > 0 and item.resource_path == data.get("mask", ""):
-			mask = item
 			_mask.wear(item)
-			_hud.mask.is_worn = true
+			_look_through_mask()
 	if data.get("light", Equipment.Item.NONE) != Equipment.Item.NONE:
 		equipment.take(data.light)
 	var gun: Array = data.get("pistol", [false, 0, 0])

@@ -26,7 +26,7 @@ const SIGHT_MASK := 1 | 4 | 32  ## Walls, doors, and the seals around doors.
 const IGNORED_LEVELS := 3  ## Bars on the sound meter that he only notices from close by.
 const HEARING := 3  ## Tiles that ordinary sounds carry,
 const LOCKER_HEARING := 2  ## and those from inside of a locker, however loud.
-const LOUD := 0.38  ## From this loudness on (landing from a jump, shots) sounds carry further:
+const LOUD := 0.38  ## From this loudness on (landing from a fall, shots) sounds carry further:
 const EARSHOT := 40.0  ## this many metres for the loudest possible one, and less for others.
 const CHASE_GRACE := 0.7  ## Seconds out of sight before he has lost the player.
 const LISTEN_TIME := 4.0
@@ -164,11 +164,14 @@ var _grid: PatrolGrid
 @onready var _model: Node3D = $Model
 @onready var _head: Node3D = $Model/Head
 @onready var _smear: Node3D = $Model/Head/Ketchup
+@onready var _bloody: Array[Node3D] = [$Model/ArmLeft/Blood, $Model/ArmRight/Blood]
 @onready var _limbs: Array[Node3D] = [$Model/LegLeft, $Model/LegRight, $Model/ArmRight, $Model/ArmLeft]
 
 
 func _ready() -> void:
 	add_to_group(&"stalker")
+	for blood: Node3D in _bloody:
+		Ketchup.stain(blood)
 	Sounds.noise_made.connect(_hear)
 	# The rest of the level may not be ready yet.
 	await get_tree().physics_frame
@@ -192,8 +195,11 @@ func _process(_delta: float) -> void:
 
 
 func _learn_map() -> void:
+	var is_first := not _grid.is_known
 	_grid.survey(_walkable, global_position)
-	if not path.is_empty():
+	if is_first and state == State.PATROL:
+		_go_to_tile(_grid.random_indoors())  # Nobody can know where he is at the start.
+	elif not path.is_empty():
 		_go_to(path[-1])
 
 

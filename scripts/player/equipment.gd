@@ -134,7 +134,7 @@ func toggle_flashlight() -> void:
 	# Pressing the switch while it is hidden brings it out, switched on.
 	flashlight_on = not flashlight_on or not shown
 	shown = true
-	Sounds.play(&"flashlight_on" if flashlight_on else &"flashlight_off", global_position, 0.16)
+	Sounds.play(&"flashlight_on" if flashlight_on else &"flashlight_off", global_position, 0.048)
 	_refresh()
 
 

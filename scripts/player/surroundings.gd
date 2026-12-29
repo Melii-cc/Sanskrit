@@ -19,17 +19,47 @@ const NOISE_LOUDNESS := 0.75
 const NOISE_NEAR := 4.0  ## It comes from this far away,
 const NOISE_FAR := 9.0  ## up to this far.
 
+const CLEARER := 3.0  ## The fog reaches this many times further away inside of a building,
+const DARKER := 0.3  ## and only has this much of its brightness.
+const FOG_SPEED := 0.8  ## How fast it closes in or clears up.
+
 var place := Place.OUTSIDE
 var is_on_dirt := false
 var is_on_roof := false
 
 var _check := 0.0
 var _inside := 0.0
+var _air: Environment
+var _fog_end := 0.0  ## Outside, like the color.
+var _fog_color := Color.BLACK
+var _clear := 0.0  ## 0 is the fog outside, 1 the air inside.
 
 @onready var _body: CharacterBody3D = get_parent()
 
 
+func _ready() -> void:
+	_air = _body.get_world_3d().environment
+	if _air and _air.fog_enabled:
+		_fog_end = _air.fog_depth_end
+		_fog_color = _air.fog_light_color
+
+
+func _exit_tree() -> void:
+	_set_fog(0.0)  # The next run may use the same environment.
+
+
+func _set_fog(clear: float) -> void:
+	_clear = clear
+	if _fog_end > 0.0:
+		_air.fog_depth_end = _fog_end * lerpf(1.0, CLEARER, _clear)
+		_air.fog_light_color = _fog_color * lerpf(1.0, DARKER, _clear)
+		_air.background_color = _air.fog_light_color
+
+
 func _physics_process(delta: float) -> void:
+	var clear := 0.0 if place == Place.OUTSIDE else 1.0
+	if clear != _clear:
+		_set_fog(move_toward(_clear, clear, delta * FOG_SPEED))
 	_check -= delta
 	if _check <= 0.0:
 		_check = CHECK_TIME

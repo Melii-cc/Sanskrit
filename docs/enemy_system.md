@@ -22,7 +22,7 @@ him, a warning shows up in Godot's debugger.
 | Ground outside | Put it in the group `dirt`. That changes the sound of footsteps, and what is below it counts as underground |
 | Lockers | `scenes/world/locker.tscn`, with 1.5 m of free floor in front |
 | Stairs | `scenes/world/stairs.tscn`. The origin is the bottom edge and they climb towards -Z. Set `length`, `width` and `height` in the inspector |
-| Ladders | `scenes/world/ladder.tscn`. The origin is the bottom, climbers are on the +Z side and get off at -Z. Set `height`. Leave a hole of 1.3 x 1.3 m in a ceiling above, from 0.1 m behind the ladder forwards |
+| Ladders | `scenes/world/ladder.tscn`. The origin is the bottom, climbers are on the +Z side and get off at -Z. Set `height`. Leave a hole of 1.3 x 1.3 m in a ceiling above, from 0.1 m behind the ladder forwards. Turn `for_enemy` off for ladders he must not use |
 | Windows | `scenes/world/window.tscn`, or any body in the group `see_through`. He sees through these |
 | Things to walk around | Put anything without collision, such as a campfire, in the group `walk_around` |
 
@@ -31,6 +31,7 @@ him, a warning shows up in Godot's debugger.
 - Surfaces smaller than 8 square metres count as furniture and get no tiles.
 - Stairs that take up part of a tile split it: the stairs get one part, the floor the other.
 - A ceiling above stairs needs its hole to start where the stairs are 0.4 m high, so that heads fit.
+- He always starts by going to a random tile inside of a building, and patrols from there.
 - He climbs ladders very slowly, so he only takes them if the way around is much longer. He hits whoever is on the
   same ladder.
 - The longer he stays on one floor, the more he wants to look at the others.

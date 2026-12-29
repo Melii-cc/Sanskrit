@@ -51,11 +51,17 @@
 [ext_resource type="Script" path="res://scripts/player/heartbeat.gd" id="38"]
 [ext_resource type="Script" path="res://scripts/ui/key_icons.gd" id="39"]
 
+[ext_resource type="Shader" path="res://shaders/mask_view.gdshader" id="40"]
+
 [sub_resource type="ShaderMaterial" id="backdrop"]
 resource_local_to_scene = true
 shader = ExtResource("31")
 shader_parameter/amount = 0.0
 shader_parameter/reach = 0.035
+
+[sub_resource type="ShaderMaterial" id="mask_view"]
+resource_local_to_scene = true
+shader = ExtResource("40")
 
 [sub_resource type="StyleBoxEmpty" id="nothing"]
 [sub_resource type="ShaderMaterial" id="broken_glass"]
@@ -284,16 +290,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="MaskView" type="Control" parent="HUD/Screen"]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("37")
-
 [node name="Crosshair" type="ColorRect" parent="HUD/Screen"]
 anchors_preset = 8
 anchor_left = 0.5
@@ -516,6 +512,18 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("15")
+
+[node name="MaskView" type="ColorRect" parent="HUD"]
+process_mode = 1
+visible = false
+material = SubResource("mask_view")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("37")
 
 [node name="ShardPicture" type="TextureRect" parent="HUD"]
 visible = false
