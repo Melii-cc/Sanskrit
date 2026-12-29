@@ -52,7 +52,7 @@ func _mix() -> void:
 
 
 ## A file from res://assets/loops that goes on forever.
-static func loop_stream(sound: StringName) -> AudioStreamWAV:
+func loop_stream(sound: StringName) -> AudioStreamWAV:
 	var stream: AudioStreamWAV = load("res://assets/loops/%s.wav" % sound)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
