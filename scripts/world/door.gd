@@ -92,6 +92,13 @@ func push_open(from: Vector3) -> void:
 	Sounds.play(&"creak", handle_point(from), 0.45, false)
 
 
+## Puts it back to how it was, without a sound.
+func restore(is_locked: bool, at_angle: float) -> void:
+	locked = is_locked
+	_set_angle(at_angle)
+	_target = at_angle
+
+
 func unlock() -> void:
 	locked = false
 	unlocked.emit()

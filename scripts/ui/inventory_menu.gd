@@ -2,8 +2,9 @@ class_name InventoryMenu
 extends Control
 ## The menu on the Tab key: everything the player carries, in a list on the right. On the left is
 ## the chosen item, to be turned around with the mouse. Books and maps open on top of it.
-## The game goes on behind it. The player script passes the input on.
+## The game is paused behind it. hud.gd passes the input on.
 
+signal closed
 signal use_requested(item: ItemInfo)
 
 enum Page { LIST, INSPECT, BOOK, MAP }
@@ -23,8 +24,6 @@ const LIST_TOP := 45.0  ## Below the description.
 const FOOT := 13.0  ## Room for the hints at the bottom.
 const INK := Color(0.88, 0.85, 0.74)
 const DIM := Color(0.5, 0.48, 0.43)
-const YELLOW := Color(1.0, 0.83, 0.2)
-const RED := Color(0.85, 0.16, 0.1)
 const BACK := Color(0.02, 0.025, 0.03, 0.86)
 const CONDITIONS: Array[String] = ["", "Hurt", "Badly hurt"]
 const CURSOR := ["#....", "##...", "###..", "####.", "##...", "#.#.."]
@@ -37,6 +36,7 @@ var _rows: Array[Row] = []
 var _chosen := -1  ## Index of a row.
 var _coins := 0
 var _health := 0
+var _wears_hat := false
 var _only_map := false  ## Opened with the map key, so there is nothing to go back to.
 var _cursor := Vector2.ZERO
 var _shown := 0.0  ## These run from 0 to 1.
@@ -67,7 +67,8 @@ func use_view(view: ModelView) -> void:
 
 # --- Opening and closing -----------------------------------------------------
 
-func open(items: Array[ItemInfo], coins: int, health: int, choose: ItemInfo = null) -> void:
+func open(items: Array[ItemInfo], coins: int, health: int, choose: ItemInfo = null, wears_hat := false) -> void:
+	_wears_hat = wears_hat
 	_coins = coins
 	_health = health
 	_only_map = false
@@ -113,10 +114,10 @@ func close() -> void:
 	_book.close()
 	_map.close()
 	Sounds.play_flat(&"cloth", 0.2, 0.9)
+	closed.emit()
 
 
-## Gone at once, for when the player gets hit.
-func hide_now() -> void:
+func _hide_now() -> void:
 	is_open = false
 	visible = false
 	_shown = 0.0
@@ -129,7 +130,7 @@ func hide_now() -> void:
 func _return_to_list() -> void:
 	page = Page.LIST
 	if _only_map:
-		is_open = false
+		close()
 
 
 ## Sorts everything into groups with a heading. Several of the same share a row.
@@ -166,7 +167,7 @@ func handle(event: InputEvent, cursor := Vector2.ZERO, motion := Vector2.ZERO) -
 		return
 	if event is InputEventMouse:
 		_cursor = cursor
-	if event.is_action_pressed("inventory"):
+	if event.is_action_pressed("inventory") or event.is_action_pressed("ui_cancel"):
 		if page == Page.LIST or _only_map:
 			close()
 		else:
@@ -328,6 +329,9 @@ func _primary() -> void:
 			return
 		close()
 		use_requested.emit(item)
+	elif item.is_hat:
+		close()
+		use_requested.emit(item)
 	elif item.is_book():
 		page = Page.BOOK
 		_book.open(item.name, item.pages)
@@ -390,7 +394,7 @@ func _process(delta: float) -> void:
 	_pointer.queue_redraw()
 	queue_redraw()
 	if not is_open and _shown == 0.0 and not _book.visible and not _map.visible:
-		hide_now()
+		_hide_now()
 
 
 func _is_outside(row: int) -> bool:
@@ -402,7 +406,7 @@ func _is_outside(row: int) -> bool:
 
 func _draw() -> void:
 	var shown := ease(_shown, 0.4)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.02, 0.72 * shown))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.02, 0.3 * shown))
 	if _only_map:
 		_draw_hints(["[M] Close"] as Array[String], ["Wheel zoom"] as Array[String], shown)
 		return
@@ -427,6 +431,8 @@ func _list_hints() -> Array[String]:
 		return []
 	if item.treatment != ItemInfo.Treatment.NONE:
 		return ["You are fine" if _refusal > 0.0 else "[E] Use", "[F] Look"]
+	if item.is_hat:
+		return ["[E] Take off" if _wears_hat else "[E] Put on", "[F] Look"]
 	if item.is_book():
 		return ["[E] Read", "[F] Look"]
 	if item.is_map():
@@ -443,7 +449,7 @@ func _draw_hints(left: Array[String], right: Array[String], shown: float) -> voi
 	for i in right.size():
 		var text := right[-1 - i]
 		x -= PixelText.line_width(text)
-		var color := RED.lightened(0.2) if text == "You are fine" else (YELLOW if text.begins_with("[") else DIM.lightened(0.2))
+		var color := Palette.warning.lightened(0.2) if text == "You are fine" else (Palette.highlight if text.begins_with("[") else DIM.lightened(0.2))
 		var shake := roundf(sin(_time * 60.0) * _refusal * 1.6) if text == "You are fine" else 0.0
 		PixelText.draw_line_at(self, text, Vector2(x + shake, y), color)
 		x -= 7.0
@@ -469,7 +475,7 @@ func _draw_money() -> void:
 	PixelText.draw_line_at(self, str(_coins), Vector2(x + 10.0, MARGIN + 2.0), INK)
 	if _health > 0:
 		PixelText.draw_line_at(self, CONDITIONS[_health], Vector2(x, MARGIN + 13.0),
-				RED.lightened(0.15 + 0.15 * sin(_time * 5.0)))
+				Palette.warning.lightened(0.15 + 0.15 * sin(_time * 5.0)))
 
 
 func _draw_panel() -> void:
@@ -483,7 +489,7 @@ func _draw_panel() -> void:
 	if not item:
 		PixelText.draw_line_at(self, "Nothing yet", Vector2(left, panel.position.y + 6.0), DIM)
 		return
-	PixelText.draw_line_at(self, item.name, Vector2(left, panel.position.y + 5.0), YELLOW)
+	PixelText.draw_line_at(self, item.name, Vector2(left, panel.position.y + 5.0), Palette.highlight)
 	var lines := DialogBox.wrap_text(item.description, panel.size.x - 9.0)
 	for i in mini(lines.size(), 4):
 		PixelText.draw_line_at(self, lines[i], Vector2(left, panel.position.y + 14.0 + i * 7.0), INK.darkened(0.25))
@@ -498,7 +504,7 @@ func _draw_list() -> void:
 	var bar_end := minf(bar + ROW, area.end.y)
 	if bar_end > bar_top:
 		draw_rect(Rect2(area.position.x, bar_top, area.size.x - 4.0, bar_end - bar_top), Color(INK, 0.17))
-		draw_rect(Rect2(area.position.x, bar_top, 2.0, bar_end - bar_top), YELLOW)
+		draw_rect(Rect2(area.position.x, bar_top, 2.0, bar_end - bar_top), Palette.highlight)
 	for i in _rows.size():
 		var row := _rows[i]
 		var y := roundf(area.position.y - _scroll + i * ROW)
@@ -514,7 +520,7 @@ func _draw_list() -> void:
 		PixelText.draw_line_at(self, row.text, Vector2(area.position.x + 7.0 + nudge, y + 2.0), color)
 		if row.count > 1:
 			var count := "x%d" % row.count
-			PixelText.draw_line_at(self, count, Vector2(area.end.x - 6.0 - PixelText.line_width(count), y + 2.0), YELLOW)
+			PixelText.draw_line_at(self, count, Vector2(area.end.x - 6.0 - PixelText.line_width(count), y + 2.0), Palette.highlight)
 	var whole := _rows.size() * ROW
 	draw_rect(Rect2(area.end.x - 3.0, area.position.y, 2.0, area.size.y), Color(INK, 0.1))
 	var share := minf(area.size.y / whole, 1.0)
@@ -523,13 +529,14 @@ func _draw_list() -> void:
 
 
 func _draw_pointer() -> void:
-	if not is_open:
-		return
-	for y in CURSOR.size():
-		for x in CURSOR[y].length():
-			if CURSOR[y][x] == "#":
-				_pointer.draw_rect(Rect2(_cursor.round() + Vector2(x + 1, y + 1), Vector2.ONE), Color(0, 0, 0, 0.7))
-	for y in CURSOR.size():
-		for x in CURSOR[y].length():
-			if CURSOR[y][x] == "#":
-				_pointer.draw_rect(Rect2(_cursor.round() + Vector2(x, y), Vector2.ONE), INK)
+	if is_open:
+		draw_cursor(_pointer, _cursor)
+
+
+static func draw_cursor(canvas: CanvasItem, at: Vector2) -> void:
+	for shadow: int in [1, 0]:
+		for y in CURSOR.size():
+			for x in CURSOR[y].length():
+				if CURSOR[y][x] == "#":
+					canvas.draw_rect(Rect2(at.round() + Vector2(x + shadow, y + shadow), Vector2.ONE),
+							Color(0, 0, 0, 0.7) if shadow else INK)

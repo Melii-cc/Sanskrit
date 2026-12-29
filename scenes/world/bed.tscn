@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="iron"]
+albedo_color = Color(0.2, 0.21, 0.23, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="sheet"]
+albedo_color = Color(0.55, 0.52, 0.44, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="pillow"]
+albedo_color = Color(0.66, 0.63, 0.54, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="blanket"]
+albedo_color = Color(0.27, 0.32, 0.3, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("iron")
+size = Vector3(0.95, 0.1, 2)
+
+[sub_resource type="BoxMesh" id="mesh2"]
+material = SubResource("iron")
+size = Vector3(0.95, 1, 0.06)
+
+[sub_resource type="BoxMesh" id="mesh3"]
+material = SubResource("iron")
+size = Vector3(0.95, 0.7, 0.06)
+
+[sub_resource type="BoxMesh" id="mesh4"]
+material = SubResource("sheet")
+size = Vector3(0.88, 0.16, 1.88)
+
+[sub_resource type="BoxMesh" id="mesh5"]
+material = SubResource("pillow")
+size = Vector3(0.6, 0.1, 0.35)
+
+[sub_resource type="BoxMesh" id="mesh6"]
+material = SubResource("blanket")
+size = Vector3(0.94, 0.14, 0.9)
+
+[sub_resource type="BoxShape3D" id="shape1"]
+size = Vector3(0.95, 0.55, 2)
+
+[node name="Bed" type="StaticBody3D"]
+
+[node name="Frame" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+mesh = SubResource("mesh1")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -0.98)
+mesh = SubResource("mesh2")
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0.98)
+mesh = SubResource("mesh3")
+
+[node name="Mattress" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.43, 0)
+mesh = SubResource("mesh4")
+
+[node name="Pillow" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.98, 0, 0.17, 0, 1, 0, -0.17, 0, 0.98, 0.04, 0.56, -0.7)
+mesh = SubResource("mesh5")
+
+[node name="Blanket" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.995, 0, 0.1, 0, 1, 0, -0.1, 0, 0.995, 0.03, 0.46, 0.45)
+mesh = SubResource("mesh6")
+
+[node name="Collision1" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.275, 0)
+shape = SubResource("shape1")

@@ -5,7 +5,6 @@ extends Control
 const BARS := 16
 const FALL_SPEED := 0.9
 const QUIET := Color(0.75, 0.8, 0.78)
-const LOUD := Color(0.85, 0.16, 0.1)
 
 var level := 0.0
 
@@ -28,6 +27,6 @@ func _draw() -> void:
 	for i in BARS:
 		var amount := float(i + 1) / BARS
 		var height := roundf(lerpf(0.3, 1.0, amount) * size.y)
-		var color := QUIET.lerp(LOUD, smoothstep(0.35, 0.8, amount))
+		var color := QUIET.lerp(Palette.warning, smoothstep(0.35, 0.8, amount))
 		color.a = 0.95 if _shown > amount - 0.5 / BARS else 0.15
 		draw_rect(Rect2(i * step, size.y - height, step - 1.0, height), color)

@@ -15,6 +15,7 @@ const NEAR_GAIN := 2.0  ## Per second, for the 8 tiles around him.
 const FADE := 1.0 / 3.0  ## Per second, for every tile further than two away.
 const NOISE_DOUBT := 50.0
 const UNRELATED := 99
+const FLOOR_TIME := 35.0  ## After this long on one floor, the others are twice as interesting, and so on.
 const FLOOR_MIN_AREA := 8.0  ## Square metres. Smaller surfaces are furniture, not floors.
 const FLOOR_GAP := 0.6  ## Height between surfaces that makes them different floors.
 const FLOOR_REACH := 0.8  ## Points this far below a floor still count as being on it.
@@ -40,6 +41,8 @@ var _heights := PackedFloat32Array()
 var _open := {}  ## Pairs of neighbouring tiles without a wall in between.
 var _stairs := {}  ## Place to the stairs there.
 var _known_locks: Array = []
+var _floor := 0  ## The one he is on,
+var _floor_time := 0.0  ## and for how long.
 
 var _walkable: Walkable
 
@@ -281,6 +284,10 @@ func _is_open_between(a: int, b: int) -> bool:
 func tick(delta: float, enemy: Vector3) -> void:
 	var here := place_at(enemy)
 	var here_tile := tile_at(enemy)
+	_floor_time += delta
+	if here.y >= 0 and here.y != _floor:
+		_floor = here.y
+		_floor_time = 0.0
 	for i in percent.size():
 		_hold[i] = maxf(_hold[i] - delta, 0.0)
 		match steps_between(places[i], here):
@@ -332,6 +339,8 @@ func most_doubtful(from: Vector3) -> int:
 		if reachable[i] and i != here:
 			# A little chance keeps the route from repeating.
 			var score := (FULL - percent[i] + 3.0) * randf_range(0.8, 1.2)
+			if floor_of(places[i]) != _floor:
+				score *= 1.0 + _floor_time / FLOOR_TIME
 			choices.append(Vector2(score / (from.distance_to(_spots[i]) + 5.0), i))
 	choices.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x > b.x)
 	# Walls can make a close tile a long walk, so the best few are measured properly.

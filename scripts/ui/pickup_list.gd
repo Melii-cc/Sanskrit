@@ -8,7 +8,6 @@ const COIN_TIME := 2.5
 const ITEM_TIME := 5.0
 const FRAMES_PER_SECOND := 9.0
 const INK := Color(0.88, 0.85, 0.74)
-const HINT := Color(1.0, 0.83, 0.2)
 const HINT_TEXT := "[TAB] INSPECT"
 ## "#" is the outline, "o" silver and "w" where it shines.
 const COIN := [
@@ -87,7 +86,7 @@ func _draw() -> void:
 			var width := hint_left + PixelText.line_width(HINT_TEXT)
 			var x := size.x - width + roundf(tucked * (width + 8.0))
 			PixelText.draw_line_at(self, entry.text, Vector2(x, y), INK)
-			PixelText.draw_line_at(self, HINT_TEXT, Vector2(x + hint_left, y), HINT)
+			PixelText.draw_line_at(self, HINT_TEXT, Vector2(x + hint_left, y), Palette.highlight)
 
 
 static func draw_coin(canvas: CanvasItem, corner: Vector2) -> void:

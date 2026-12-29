@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
+#include "res://shaders/color_vision.gdshaderinc"
 // Retro post-processing on a full-screen quad: pixelation, posterization and gamma.
 //
 // It also hides the enemy's head behind a coarse mosaic, like a censored photograph.
@@ -77,6 +78,7 @@ void fragment() {
 	// The built-in COLOR is read-only in spatial shaders, so a local variable stands in for it.
 	vec3 color = textureLod(screen_texture, uv, 0.0).rgb;
 	color = censor(color, uv, dot_size, VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+	color = help_vision(color);
 
 	color = pow(max(color, vec3(0.0)), vec3(gamma.x));
 

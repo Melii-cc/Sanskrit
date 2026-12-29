@@ -7,7 +7,6 @@ const BAR_TOP := 5.0
 const INK := Color(0.88, 0.85, 0.74)
 const BACK := Color(0.04, 0.03, 0.03, 0.9)
 const RED := Color(0.62, 0.05, 0.04)
-const LOUD := Color(0.95, 0.16, 0.1)
 const FEEDBACK_TIME := 0.35
 
 var breathing: Breathing
@@ -28,7 +27,7 @@ func _draw() -> void:
 	if fresh and not breathing.was_quiet:
 		# A loud breath rattles the bar.
 		bar.position.y += 1.0 if fmod(breathing.since_breath, 0.1) < 0.05 else -1.0
-		frame = LOUD
+		frame = Palette.warning
 	draw_rect(bar, frame)
 	var inside := bar.grow(-1.0)
 	draw_rect(inside, BACK)
@@ -49,5 +48,5 @@ func _draw_microphone(width: float) -> void:
 	draw_rect(Rect2(0.0, 0.0, width, MIC_HEIGHT), BACK)
 	var level := breathing.microphone.level
 	draw_rect(Rect2(0.0, 0.0, roundf(level * width), MIC_HEIGHT),
-			LOUD if level > Breathing.MIC_LIMIT else INK)
+			Palette.warning if level > Breathing.MIC_LIMIT else INK)
 	draw_rect(Rect2(roundf(width * Breathing.MIC_LIMIT), 0.0, 1.0, MIC_HEIGHT), RED)

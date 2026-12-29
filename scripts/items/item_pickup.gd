@@ -7,4 +7,6 @@ extends Interactable
 
 func interact(player: Player) -> void:
 	player.take_item(info)
+	if info.is_hat:
+		player.change_hat()
 	queue_free()

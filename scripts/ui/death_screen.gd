@@ -35,6 +35,8 @@ var hovered := false
 var by_monster := false  ## Then it looks back at the player.
 
 var _time := 0.0
+var _title := BLOOD  ## Without blood, everything red turns pale.
+var _glow := GLOW
 var _line := ""
 var _button_shown := false
 var _drips: Array[Vector3] = []  ## Column in the title, length and start of each drop of blood.
@@ -52,12 +54,15 @@ func button_rect() -> Rect2:
 
 func start() -> void:
 	set_process(true)
+	if Settings.hide_blood:
+		_title = INK.darkened(0.15)
+		_glow = Color(0.09, 0.11, 0.14)
 	_line = (MONSTER_LINES if by_monster else OTHER_LINES).pick_random()
 	for letter in TITLE.length():
 		var rows: String = PixelText.GLYPHS.get(TITLE[letter], "00000")
 		for column in 3:
 			# Blood only runs from where a letter touches the bottom.
-			if rows[4].to_int() & (4 >> column) and randf() < 0.6:
+			if rows[4].to_int() & (4 >> column) and randf() < 0.6 and not Settings.hide_blood:
 				_drips.append(Vector3(letter * 4 + column + randi_range(0, 3) * 0.25,
 						randf_range(2.0, 8.0), randf_range(0.0, 1.5)))
 	for i in SPLINTERS:
@@ -97,7 +102,7 @@ func _draw_glow(middle: Vector2) -> void:
 	draw_set_transform(middle + Vector2(0, -8), 0.0, Vector2(1.5, 0.9))
 	for i in 7:
 		var radius := (0.62 - i * 0.08) * size.y * (1.0 + beat * 0.05)
-		draw_circle(Vector2.ZERO, radius, Color(GLOW, 0.24 * strength * (1.0 + beat * 0.35)))
+		draw_circle(Vector2.ZERO, radius, Color(_glow, 0.24 * strength * (1.0 + beat * 0.35)))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -148,7 +153,7 @@ func _draw_title(corner: Vector2) -> void:
 		# Now and then a letter twitches.
 		var twitch := 1.0 if sin(floorf(_time * FRAMES_PER_SECOND) * 12.9 + i * 78.2) > 0.985 else 0.0
 		PixelText.draw_glyph(self, TITLE[i],
-				corner + Vector2(i * 4.0 * TITLE_PIXEL + twitch, fall), TITLE_PIXEL, BLOOD)
+				corner + Vector2(i * 4.0 * TITLE_PIXEL + twitch, fall), TITLE_PIXEL, _title)
 	var landed := TITLE_START + TITLE.length() * LETTER_TIME
 	for drip in _drips:
 		var length := drip.y * (1.0 - exp(-maxf(_time - landed - drip.z, 0.0) * 0.8))

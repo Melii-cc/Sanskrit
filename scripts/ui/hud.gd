@@ -10,9 +10,12 @@ signal smashed  ## The final blow to the screen while dying.
 ## What each health level looks like.
 const SHATTERED: Array[float] = [0.0, 0.15, 0.45]
 const REDNESS: Array[float] = [0.0, 0.08, 0.16]
+const DOT := 6.0  ## Size of a big pixel in real screen pixels, whatever the filter over the world is set to.
+const BACKDROP_TIME := 0.22
 const TEXT_LIFT := 13.0  ## Moves the corner text up when the ammunition is shown below it.
 
-var _dot := 6.0  ## Size of a big pixel, in real screen pixels.
+var _wants_pause := false
+var _backdrop_tween: Tween
 
 @onready var _screen: SubViewport = $Screen
 @onready var _picture: TextureRect = $Picture
@@ -32,13 +35,20 @@ var _dot := 6.0  ## Size of a big pixel, in real screen pixels.
 @onready var pickups: PickupList = $Screen/Pickups
 @onready var dialog: DialogBox = $Screen/Dialog
 @onready var menu: InventoryMenu = $Screen/Menu
+@onready var options: PauseMenu = $Screen/PauseMenu
 @onready var _view: ModelView = $ModelView
+@onready var _backdrop: ColorRect = $Backdrop
+@onready var _backdrop_copy: BackBufferCopy = $BackdropCopy
 
 
 func _ready() -> void:
 	_picture.texture = _screen.get_texture()
 	_shard_picture.texture = _shards.get_texture()
 	menu.use_view(_view)
+	# This node and the menus go on while the game is paused. Everything else waits.
+	for part in _screen.get_children() + [_glass]:
+		if part not in [menu, options, _death]:
+			part.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_glass.fallen.connect(_show_death)
 	_death.button_shown.connect(_offer_respawn)
 	_glass.struck.connect(smashed.emit)
@@ -49,24 +59,56 @@ func _ready() -> void:
 	_fit()
 
 
+func _exit_tree() -> void:
+	get_tree().paused = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _respawn.visible and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+	if has_menu():
+		get_viewport().set_input_as_handled()
+		_send_to_menu(event)
+	elif _respawn.visible and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
 		get_viewport().set_input_as_handled()
 		respawn_pressed.emit()
 
 
-## Takes over the look of the filter that covers the world.
-func match_filter(filter: ShaderMaterial) -> void:
-	_dot = maxf(filter.get_shader_parameter(&"pixel_size") * 2.0, 1.0)
-	for setting: StringName in [&"levels", &"gamma"]:
-		_picture.material.set_shader_parameter(setting, filter.get_shader_parameter(setting))
-	_fit()
+# --- Menus and pausing -------------------------------------------------------
+
+func has_menu() -> bool:
+	return menu.is_open or options.is_open
+
+
+## Stops the game and puts it out of focus behind a menu, or lets it go on.
+func pause(paused: bool) -> void:
+	_wants_pause = paused
+	for part: CanvasItem in _screen.get_children():
+		if part not in [menu, options, _keyhole]:
+			part.modulate.a = 0.0 if paused else 1.0
+	if _backdrop_tween:
+		_backdrop_tween.kill()
+	_backdrop.visible = true
+	_backdrop_copy.visible = true
+	_backdrop_tween = create_tween()
+	_backdrop_tween.tween_method(func(amount: float) -> void:
+			_backdrop.material.set_shader_parameter(&"amount", amount),
+			float(_backdrop.material.get_shader_parameter(&"amount")), 1.0 if paused else 0.0, BACKDROP_TIME)
+	if paused:
+		get_tree().paused = true
+		return
+	_backdrop_tween.tween_callback(func() -> void:
+		_backdrop.visible = false
+		_backdrop_copy.visible = false)
+	# The key or click that closed the menu must not count in the game as well.
+	for i in 2:
+		await get_tree().physics_frame
+	if is_inside_tree() and not _wants_pause:
+		get_tree().paused = false
 
 
 func _fit() -> void:
-	_screen.size = (Vector2(get_window().size) / _dot).ceil()
+	_screen.size = (Vector2(get_window().size) / DOT).ceil()
 	# The window stretches the interface, but the big pixels must match those of the world.
-	var unit := Vector2.ONE * _dot / get_viewport().get_final_transform().get_scale()
+	var unit := Vector2.ONE * DOT / get_viewport().get_final_transform().get_scale()
 	_shards.size = _screen.size
 	_view.size = _screen.size
 	for picture: TextureRect in [_picture, _shard_picture]:
@@ -76,13 +118,18 @@ func _fit() -> void:
 	_respawn.size = _death.button_rect().size * unit
 
 
-## Passes input on to the menu, with positions in big pixels.
-func send_to_menu(event: InputEvent) -> void:
+## Passes input on, with positions in big pixels.
+func _send_to_menu(event: InputEvent) -> void:
+	var at := Vector2.ZERO
+	var motion := Vector2.ZERO
 	if event is InputEventMouse:
-		var motion: Vector2 = event.relative if event is InputEventMouseMotion else Vector2.ZERO
-		menu.handle(event, event.position / _picture.scale, motion / _picture.scale)
+		at = event.position / _picture.scale
+	if event is InputEventMouseMotion:
+		motion = event.relative / _picture.scale
+	if options.is_open:
+		options.handle(event, at)
 	else:
-		menu.handle(event)
+		menu.handle(event, at, motion)
 
 
 ## Updates the hand in the middle and the text in the bottom right corner.
@@ -140,7 +187,7 @@ func fall_apart(by_monster := false) -> void:
 	_shard_picture.visible = true
 	_shard_picture.material.set_shader_parameter(&"falling", true)
 	_death.by_monster = by_monster
-	_glass.fall(ImageTexture.create_from_image(frame), _dot, by_monster)
+	_glass.fall(ImageTexture.create_from_image(frame), DOT, by_monster)
 
 
 func _show_death() -> void:
@@ -157,6 +204,7 @@ func _offer_respawn() -> void:
 
 func _set_red(amount: float) -> void:
 	_shard_picture.material.set_shader_parameter(&"red", amount)
+	_shard_picture.material.set_shader_parameter(&"hide_blood", Settings.hide_blood)
 
 
 func add_key(design: LockDesign) -> void:

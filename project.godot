@@ -21,6 +21,7 @@ driver/enable_input=true
 
 [autoload]
 
+Settings="*res://scripts/settings.gd"
 Sounds="*res://scripts/sounds.gd"
 
 [display]
@@ -413,6 +414,10 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 
 [shader_globals]
 
+color_vision={
+"type": "int",
+"value": 0
+}
 censored_head={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

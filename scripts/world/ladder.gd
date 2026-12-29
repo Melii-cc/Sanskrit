@@ -38,6 +38,15 @@ func top_exit() -> Vector3:
 	return to_global(Vector3(0.0, height + 0.02, -0.6))
 
 
+## Where the enemy gets on and off, on the floors below and above.
+func bottom_point() -> Vector3:
+	return to_global(Vector3(0.0, 0.0, 0.85))
+
+
+func top_point() -> Vector3:
+	return to_global(Vector3(0.0, height, -0.8))
+
+
 func _build() -> void:
 	for child in get_children():
 		child.free()

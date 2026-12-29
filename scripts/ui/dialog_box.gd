@@ -18,11 +18,12 @@ const MARGIN := 5.0
 const PADDING := 5.0
 const INK := Color(0.88, 0.85, 0.74)
 const BACK := Color(0.03, 0.025, 0.03, 0.94)
-const YELLOW := Color(1.0, 0.83, 0.2)
 
 var choice := 0
 
 var _dialog: Dialog  ## Only set for the box.
+var _questions: Array[Dialog] = []  ## The ones that led here, the latest last.
+var _asked := {}  ## Answers that were chosen before.
 var _pages: Array[PackedStringArray] = []  ## The lines of each page.
 var _page := 0
 var _letters := 0  ## How many of the page are shown.
@@ -43,8 +44,22 @@ func show_text(texts: Array[String]) -> void:
 
 
 func open(dialog: Dialog) -> void:
+	_questions.clear()
+	_say(dialog)
+
+
+func _say(dialog: Dialog) -> void:
 	_dialog = dialog
+	if not dialog.answers.is_empty():
+		_questions.append(dialog)
 	_begin(dialog.pages, _box().size.x - PADDING * 2.0)
+
+
+## Asks the latest question once more, but keeps it short.
+func _ask_again() -> void:
+	_dialog = _questions[-1]
+	var short: Array[String] = [_dialog.again if _dialog.again else _dialog.pages[-1]]
+	_begin(short, _box().size.x - PADDING * 2.0)
 
 
 func close() -> void:
@@ -72,9 +87,13 @@ func press() -> void:
 		_wait = PRESS_DELAY
 	elif is_asking():
 		Sounds.play_flat(&"click", 0.5)
-		var next := _dialog.answers[choice].then
-		if next:
-			open(next)
+		var answer := _dialog.answers[choice]
+		_asked[answer] = true
+		if answer.then:
+			_say(answer.then)
+		elif answer.goes_back and _questions.size() > 1:
+			_questions.pop_back()
+			_ask_again()
 		else:
 			close()
 	else:
@@ -111,6 +130,8 @@ func _start_page(page: int) -> void:
 func _turn_page() -> void:
 	if _page + 1 < _pages.size():
 		_start_page(_page + 1)
+	elif _dialog and _dialog.asks_again and not _questions.is_empty():
+		_ask_again()
 	else:
 		close()
 
@@ -181,14 +202,14 @@ func _draw() -> void:
 	var lines := _pages[_page] if _page < _pages.size() else PackedStringArray()
 	if not _dialog:
 		var top := size.y - SUBTITLE_LIFT - lines.size() * LINE_HEIGHT
-		_draw_lines(lines, top, YELLOW, func(line: String) -> float:
+		_draw_lines(lines, top, Palette.highlight, func(line: String) -> float:
 				return floorf((size.x - PixelText.line_width(line)) * 0.5))
 		return
 	var box := _box()
 	if _dialog.speaker:
 		var tag := Rect2(box.position + Vector2(4, -10), Vector2(PixelText.line_width(_dialog.speaker) + 7.0, 11))
 		_draw_panel(tag)
-		PixelText.draw_line_at(self, _dialog.speaker, tag.position + Vector2(4, 3), YELLOW)
+		PixelText.draw_line_at(self, _dialog.speaker, tag.position + Vector2(4, 3), Palette.highlight)
 	_draw_panel(box)
 	_draw_lines(lines, box.position.y + PADDING + 1.0, INK,
 			func(_line: String) -> float: return box.position.x + PADDING)
@@ -214,7 +235,7 @@ func _draw_panel(rect: Rect2) -> void:
 ## The small arrow that shows that there is more.
 func _draw_arrow(at: Vector2) -> void:
 	for row in 3:
-		draw_rect(Rect2(at + Vector2(row, row), Vector2(5 - row * 2, 1)), YELLOW)
+		draw_rect(Rect2(at + Vector2(row, row), Vector2(5 - row * 2, 1)), Palette.highlight)
 
 
 func _draw_answers(box: Rect2) -> void:
@@ -236,8 +257,8 @@ func _draw_answers(box: Rect2) -> void:
 	for i in rows.size():
 		var chosen := i == choice
 		if chosen:
-			PixelText.draw_line_at(self, ">", Vector2(panel.position.x + 4.0 + roundf(sin(_time * 7.0) * 0.6), y), YELLOW)
+			PixelText.draw_line_at(self, ">", Vector2(panel.position.x + 4.0 + roundf(sin(_time * 7.0) * 0.6), y), Palette.highlight)
 		for line in rows[i]:
 			PixelText.draw_line_at(self, line, Vector2(panel.position.x + 11.0, y),
-					YELLOW if chosen else INK.darkened(0.3))
+					Palette.highlight if chosen else INK.darkened(0.55 if _asked.has(_dialog.answers[i]) else 0.2))
 			y += LINE_HEIGHT

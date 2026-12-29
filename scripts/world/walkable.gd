@@ -8,6 +8,8 @@ signal changed
 const CELL := 0.125
 const CELL_HEIGHT := 0.1
 const DOOR_CHECK_TIME := 0.25
+const LADDER_COST := 4.0  ## A metre of ladder is worth a detour of this many metres.
+const LADDER_REACH := 0.6
 
 var area := AABB()  ## The part of the level that is looked at. Empty for all of it.
 var is_built := false
@@ -17,6 +19,8 @@ var _building := false
 var _outdated := false
 var _doors: Array = []  ## How the doors stood when the map was made.
 var _door_timer := 0.0
+var _solids := {}  ## CSG shape to its triangles. Making them takes long, and they never change.
+var _links := {}  ## Ladder to the link between its ends.
 
 
 func _ready() -> void:
@@ -88,9 +92,11 @@ func rebuild() -> void:
 	# CSG shapes are added by hand. Left to the parser, they are read back from the graphics card.
 	for shape: CSGShape3D in level.find_children("*", "CSGShape3D", true, false):
 		if shape.is_root_shape() and shape.use_collision and shape.collision_layer & 1:
-			var solid := shape.bake_collision_shape()
-			if solid:
-				source.add_faces(solid.get_faces(), shape.global_transform)
+			if not _solids.has(shape):
+				var solid := shape.bake_collision_shape()
+				_solids[shape] = solid.get_faces() if solid else PackedVector3Array()
+			if not _solids[shape].is_empty():
+				source.add_faces(_solids[shape], shape.global_transform)
 	for door: Door in get_tree().get_nodes_in_group(&"doors"):
 		if door.locked:
 			_block(source, door.global_transform, Rect2(-0.1, -0.45, 1.2, 0.9))
@@ -108,9 +114,35 @@ func rebuild() -> void:
 			_block(source, stairs.global_transform, Rect2(x, -stairs.length, 0.5, stairs.length + 0.55))
 	for ladder: Ladder in get_tree().get_nodes_in_group(&"ladders"):
 		_block(source, ladder.global_transform, Rect2(-0.75, -0.4, 1.5, 1.0))
+		_link(ladder)
 	for thing: Node3D in get_tree().get_nodes_in_group(&"walk_around"):
 		_block(source, thing.global_transform, Rect2(-0.75, -0.75, 1.5, 1.5))
 	NavigationServer3D.bake_from_source_geometry_data_async(mesh, source, _use.bind(mesh))
+
+
+## Joins the floors at both ends of a ladder.
+func _link(ladder: Ladder) -> void:
+	if _links.has(ladder):
+		return
+	var link := NavigationLink3D.new()
+	link.start_position = ladder.to_local(ladder.bottom_point())
+	link.end_position = ladder.to_local(ladder.top_point())
+	link.travel_cost = LADDER_COST
+	ladder.add_child(link)
+	_links[ladder] = link
+
+
+## The ladder that leads from one point of a path to the next, or null.
+func ladder_between(from: Vector3, to: Vector3) -> Ladder:
+	if absf(from.y - to.y) < 1.0:
+		return null
+	for ladder: Ladder in _links:
+		var bottom := ladder.bottom_point()
+		var top := ladder.top_point()
+		if (from.distance_to(bottom) < LADDER_REACH and to.distance_to(top) < LADDER_REACH) \
+				or (from.distance_to(top) < LADDER_REACH and to.distance_to(bottom) < LADDER_REACH):
+			return ladder
+	return null
 
 
 func _block(source: NavigationMeshSourceGeometryData3D, where: Transform3D, rect: Rect2) -> void:

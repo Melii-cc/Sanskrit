@@ -23,16 +23,22 @@ Has a `dialog`, which is a new **Dialog** resource with:
 | `speaker` | The name on the box |
 | `pages` | What he says. Long texts are split up by themselves |
 | `answers` | Optional. Makes the last page a question with a menu |
+| `again` | Said instead of all the pages when the talk comes back to this question |
+| `asks_again` | Without answers: goes back to the last question instead of ending the talk |
 | `voice` | Pitch of the letter sound |
 
 Each answer is a **DialogAnswer** with its `text` and `then`, another Dialog that comes next.
-That one can ask a question again. If `then` is empty, the talk ends.
+That one can ask a question again. If `then` is empty, the talk ends, or goes back one question
+if `goes_back` is on. Answers that were chosen before are darker.
+The stranger's whole talk is in `dialogs/stranger.tres`.
 
 E, click or Space: show the whole text, then go on. W, S or the mouse wheel: choose an answer.
 Esc leaves. The enemy doesn't wait during a talk, and a hit ends it.
 
 With `can_be_eaten` on, the enemy comes for him some seconds after the first talk and eats him.
-He doesn't eat anybody the player hasn't talked to yet.
+Before that he leaves him alone, unless he is hunting the player: then he takes whoever is easier to get,
+even in the middle of a talk. While he eats, he ignores the player, except for shots or touching him.
+The hat falls off and can be worn.
 
 ## Pickups
 
@@ -50,14 +56,24 @@ The texts of bandages and syringes are in the folder `items`.
 
 | Key | What it does |
 | --- | --- |
-| Tab | Opens and closes the menu. The game goes on behind it, and a hit closes it |
+| Tab | Opens and closes the menu. The game is paused behind every menu |
 | Mouse, wheel, W, S | Choose |
 | E or click | Use, read or open. F looks at the 3D model |
 | Drag, wheel | Turn the model and zoom |
 | A, D or click | Turn the pages of a book |
 | M | Opens the map once it was picked up |
-| Esc | Leaves a talk. Anywhere else it quits the game for now |
+| Esc | Leaves a talk or a menu. Anywhere else it opens Resume, Settings and Main menu, which saves and quits for now |
+
+## Saved run
+
+`scripts/run_save.gd` in the player's scene saves every 5 seconds, when Esc is pressed and when the game is
+closed: position, health, everything carried, doors, and what was taken or eaten. The game goes on from there.
+After dying the player starts at the beginning, but keeps what they have. Settings > Advanced > Reset run
+starts all over. Things in a level are recognised by their node names, so renamed ones come back.
+
+Settings are in `scripts/settings.gd`, and the colours for colour blindness in `scripts/ui/palette.gd`.
+Music and wind are placeholders in `assets/loops`.
 
 Using a bandage or syringe takes a few seconds without moving. A hit stops it and nothing is used up.
 
-The font knows A to Z, Ä, Ö, Ü, digits and `. , ! ? ' " : + - / ( ) [ ] >`.
+The font knows A to Z, Ä, Ö, Ü, digits and `. , ! ? ' " : + - / ( ) [ ] < > % _ \`.

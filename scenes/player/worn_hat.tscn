@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/worn_hat.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/items/hat_model.tscn" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="skin"]
+albedo_color = Color(0.62, 0.45, 0.36, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="sleeve"]
+albedo_color = Color(0.16, 0.18, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="fist"]
+material = SubResource("skin")
+size = Vector3(0.09, 0.075, 0.1)
+
+[sub_resource type="BoxMesh" id="thumb"]
+material = SubResource("skin")
+size = Vector3(0.03, 0.03, 0.08)
+
+[sub_resource type="BoxMesh" id="forearm"]
+material = SubResource("sleeve")
+size = Vector3(0.085, 0.085, 0.5)
+
+[node name="WornHat" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="HandLeft" type="Node3D" parent="."]
+
+[node name="Fist" type="MeshInstance3D" parent="HandLeft"]
+mesh = SubResource("fist")
+
+[node name="Thumb" type="MeshInstance3D" parent="HandLeft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.035, 0.045, -0.03)
+mesh = SubResource("thumb")
+
+[node name="Forearm" type="MeshInstance3D" parent="HandLeft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.29)
+mesh = SubResource("forearm")
+
+[node name="HandRight" type="Node3D" parent="."]
+
+[node name="Fist" type="MeshInstance3D" parent="HandRight"]
+mesh = SubResource("fist")
+
+[node name="Thumb" type="MeshInstance3D" parent="HandRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.035, 0.045, -0.03)
+mesh = SubResource("thumb")
+
+[node name="Forearm" type="MeshInstance3D" parent="HandRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.29)
+mesh = SubResource("forearm")

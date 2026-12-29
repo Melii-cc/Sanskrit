@@ -53,7 +53,7 @@ func start(item: ItemInfo) -> void:
 	_bandage.visible = with_bandage
 	_strip.visible = false
 	_syringe.visible = not with_bandage
-	_wound.visible = with_bandage
+	_wound.visible = with_bandage and not Settings.hide_blood
 	_spot.visible = false
 	for band in _wraps:
 		band.visible = false
@@ -105,7 +105,7 @@ func _wrap_up() -> void:
 		var share := clampf(done * _wraps.size() - i, 0.0, 1.0)
 		_wraps[i].visible = share > 0.0
 		_wraps[i].scale = Vector3(1.0, lerpf(0.9, 1.0, share), lerpf(0.9, 1.0, share))
-	_wound.visible = done < 0.5
+	_wound.visible = done < 0.5 and not Settings.hide_blood
 	_strip.visible = _time > WRAP_START and away == 0.0
 	var from := Vector3(along, 0.0, 0.0) + way.rotated(Vector3.RIGHT, -1.0) * 0.045
 	_stretch_strip(from, Vector3(along, 0.0, 0.0) + (_hand.position - Vector3(along, 0.0, 0.0)) * 0.9)
@@ -139,7 +139,7 @@ func _inject() -> void:
 	_hand.basis = Basis(side, out, side.cross(out))
 	_liquid.scale.y = maxf(1.0 - pushed, 0.01)
 	_plunger.position.y = lerpf(0.16, 0.075, pushed)
-	_spot.visible = _time > PUSH_END + 0.2
+	_spot.visible = _time > PUSH_END + 0.2 and not Settings.hide_blood
 	var flinch := smoothstep(STICK - 0.02, STICK + 0.03, _time) * (1.0 - smoothstep(STICK + 0.05, STICK + 0.4, _time))
 	_arm.position.y -= flinch * 0.018
 	_arm.rotation.z -= flinch * 0.05

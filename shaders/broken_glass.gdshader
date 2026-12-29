@@ -5,6 +5,8 @@ render_mode unshaded;
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
 /** How much red there is in the corners. */
 uniform float red : hint_range(0.0, 1.0) = 0.0;
+/** Darkens the corners instead. */
+uniform bool hide_blood = false;
 /** When dying, the map holds the falling pieces themselves and is shown as it is. */
 uniform bool falling = false;
 /** The furthest a shard shifts the picture, in big pixels. */
@@ -27,7 +29,7 @@ void fragment() {
 		}
 		vec2 cell = (floor(UV / TEXTURE_PIXEL_SIZE) + 0.5) * TEXTURE_PIXEL_SIZE;
 		float edge = smoothstep(0.45, 1.35, length(cell * 2.0 - 1.0));
-		color = mix(color, vec3(0.5, 0.0, 0.0), floor(edge * red * 24.0) / 24.0);
+		color = mix(color, hide_blood ? vec3(0.0) : vec3(0.5, 0.0, 0.0), floor(edge * red * 24.0) / 24.0);
 		COLOR = vec4(color, 1.0);
 	}
 }

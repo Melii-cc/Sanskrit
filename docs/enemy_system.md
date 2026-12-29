@@ -20,12 +20,17 @@ him, a warning shows up in Godot's debugger.
 | Doors | `scenes/world/door.tscn` in a hole 1.1 m wide and 2.1 m high. The door's origin is the hinge, 5 cm inside of the hole |
 | Lockers | `scenes/world/locker.tscn`, with 1.5 m of free floor in front |
 | Stairs | `scenes/world/stairs.tscn`. The origin is the bottom edge and they climb towards -Z. Set `length`, `width` and `height` in the inspector |
+| Ladders | `scenes/world/ladder.tscn`. The origin is the bottom, climbers are on the +Z side and get off at -Z. Set `height`. Leave a hole of 1.3 x 1.3 m in a ceiling above, from 0.1 m behind the ladder forwards |
 | Windows | `scenes/world/window.tscn`, or any body in the group `see_through`. He sees through these |
 | Things to walk around | Put anything without collision, such as a campfire, in the group `walk_around` |
 
 - He needs 0.75 m of width and 1.9 m of height to get through.
 - Surfaces smaller than 8 square metres count as furniture and get no tiles.
 - Stairs that take up part of a tile split it: the stairs get one part, the floor the other.
+- A ceiling above stairs needs its hole to start where the stairs are 0.4 m high, so that heads fit.
+- He climbs ladders very slowly, so he only takes them if the way around is much longer. He hits whoever is on the
+  same ladder.
+- The longer he stays on one floor, the more he wants to look at the others.
 - Rooms behind locked doors are grey until the door is unlocked.
 
 ## Settings
@@ -46,6 +51,8 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 | Hit: distance, `STRIKE_COOLDOWN`, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
 | Hearing: `HEARING` (3 tiles), `LOCKER_HEARING` (2 tiles), `LOUD` and `EARSHOT` for loud sounds | `scripts/enemy/stalker.gd` |
 | Staring through windows: `STARE_TIME`, `STARE_PAUSE` | `scripts/enemy/stalker.gd` |
+| Climbing: `CLIMB_SPEED`. How far he goes to avoid ladders: `LADDER_COST` in `scripts/world/walkable.gd` | `scripts/enemy/stalker.gd` |
+| Changing floors: `FLOOR_TIME` | `scripts/enemy/patrol_grid.gd` |
 | Eating people: `PREY_SIGHT`, `FEED_PRIVACY` and the times below | `scripts/enemy/stalker.gd` |
 | Mosaic over his face: size `CENSOR_RADIUS` in `stalker.gd`, coarseness `censor_block` | `shaders/ps2_filter.gdshader` |
 | Locker and running limits (35% and 30%) | `scripts/enemy/stalker.gd` |

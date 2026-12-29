@@ -12,7 +12,7 @@ enum State {
 	HIDE,  ## Inside a locker.
 	TALK,
 	MENU,
-	HEAL,  ## Using a bandage or syringe.
+	HEAL,  ## Both hands are busy with a bandage, a syringe or a hat.
 }
 
 enum Health { NORMAL, HURT, BROKEN }  ## One more hit after broken is death.
@@ -114,6 +114,8 @@ var _peek_tween: Tween
 @onready var equipment: Equipment = $Head/Camera/Equipment
 @onready var pistol: Pistol = $Head/Camera/Pistol
 @onready var _treatment: Treatment = $Head/Camera/Treatment
+@onready var _hat: WornHat = $Head/Camera/WornHat
+@onready var _run: RunSave = $RunSave
 @onready var _motion: HeadMotion = $HeadMotion
 @onready var breathing: Breathing = $Breathing
 @onready var _peek_camera: Camera3D = $PeekCamera
@@ -126,30 +128,37 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_camera.fov = LOOK_FOV
 	_ps2_filter.visible = true  # Hidden in the scene so that it does not cover the editor.
-	var filter: ShaderMaterial = _ps2_filter.mesh.surface_get_material(0)
-	# Glass draws its dots on the same pixel grid as the filter.
-	RenderingServer.global_shader_parameter_set(&"filter_pixel_size",
-			filter.get_shader_parameter(&"pixel_size"))
-	_hud.match_filter(filter)
+	_dress_filter()
+	Settings.changed.connect(_dress_filter)
 	_hud.track_breathing(breathing)
 	_hud.smashed.connect(func() -> void: Sounds.play(&"shatter", global_position, 1.0))
 	_hud.dialog.closed.connect(_stop_talking)
-	_hud.menu.use_requested.connect(_treat)
+	_hud.menu.use_requested.connect(_use_item)
+	_hud.menu.closed.connect(_leave_menu)
+	_hud.options.closed.connect(_resume)
+	_hud.options.reset_requested.connect(_reset_run)
+	_hud.options.quit_requested.connect(func() -> void:
+		_run.save()
+		get_tree().quit())  # Until there is a main menu to go to.
 	_treatment.finished.connect(_finish_treatment)
+	_hat.finished.connect(func() -> void: state = State.WALK)
 	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
+	# The rest of the level may not be ready yet.
+	_run.begin.call_deferred(self)
+
+
+func _dress_filter() -> void:
+	Settings.dress_filter(_ps2_filter.mesh.surface_get_material(0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state == State.DEAD:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		if state == State.TALK:
 			_hud.dialog.close()
 		else:
-			get_tree().quit()  # For now, until there is a pause menu.
-		return
-	if state == State.DEAD:
-		return
-	if state == State.MENU:
-		_hud.send_to_menu(event)
+			_open_options()
 		return
 	if event.is_action_pressed("inventory"):
 		_open_menu()
@@ -190,10 +199,6 @@ func _physics_process(delta: float) -> void:
 			_update_hiding()
 		State.TALK:
 			_talk(delta)
-		State.MENU:
-			_stand(delta)
-			if not _hud.menu.is_open:
-				_leave_menu()
 		State.HEAL:
 			_stand(delta)
 	# Interact only if walking before and after that step, so that the key press that
@@ -240,6 +245,11 @@ func hiding_place() -> Locker:
 	return _locker if state == State.HIDE else null
 
 
+## The ladder the player is on, or null.
+func climbed_ladder() -> Ladder:
+	return _ladder if state == State.LADDER else null
+
+
 ## The enemy has opened the locker the player is in.
 func find_in_locker() -> void:
 	_found = true
@@ -258,11 +268,9 @@ func hurt(by_monster := false) -> void:
 	Sounds.play(&"glass", global_position, 0.6)
 	if state == State.TALK:
 		_hud.dialog.close()
-	elif state == State.MENU:
-		_hud.menu.hide_now()
-		_leave_menu()
 	elif state == State.HEAL:
 		_treatment.cancel()  # Nothing is used up.
+		_hat.cancel()
 		state = State.WALK
 	if health == Health.BROKEN:
 		_die(by_monster)
@@ -287,6 +295,8 @@ func be_hit() -> void:
 	_rush = RUSH_TIME
 	if state == State.HIDE:
 		_leave_locker()
+	elif state == State.LADDER:
+		_leave_ladder(_ladder.global_basis.z * 1.5)  # Torn off.
 
 
 func _die(by_monster: bool) -> void:
@@ -296,6 +306,7 @@ func _die(by_monster: bool) -> void:
 	breathing.stop()
 	state = State.DEAD
 	velocity = Vector3.ZERO
+	_run.save_death()
 	_hud.fall_apart(by_monster)
 
 
@@ -592,6 +603,11 @@ func is_talking_to(talker: Talker) -> bool:
 	return state == State.TALK and _talker == talker
 
 
+## The other one has more urgent things to do.
+func break_off_talk() -> void:
+	_hud.dialog.close()
+
+
 ## Stays in place, but still falls.
 func _stand(delta: float) -> void:
 	velocity = Vector3(0.0, 0.0 if is_on_floor() else velocity.y - _gravity * delta, 0.0)
@@ -621,17 +637,37 @@ func _stop_talking() -> void:
 
 # --- Menu and healing --------------------------------------------------------
 
-## What the mouse should do right now. The menu draws its own pointer.
+## What the mouse should do right now. The menus draw their own pointer.
 func mouse_mode() -> Input.MouseMode:
-	return Input.MOUSE_MODE_CONFINED_HIDDEN if state == State.MENU else Input.MOUSE_MODE_CAPTURED
+	return Input.MOUSE_MODE_CONFINED_HIDDEN if _hud.has_menu() else Input.MOUSE_MODE_CAPTURED
+
+
+## The menu on Esc. Whatever the player is doing goes on from there afterwards.
+func _open_options() -> void:
+	_run.save()
+	_hud.options.save_path = RunSave.shown_path()
+	_hud.options.open()
+	_hud.pause(true)
+	Input.mouse_mode = mouse_mode()
+
+
+func _resume() -> void:
+	_hud.pause(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if is_using_menu else mouse_mode()
+
+
+func _reset_run() -> void:
+	_run.erase()
+	get_tree().reload_current_scene()
 
 
 func _open_menu() -> void:
 	if state != State.WALK or _door:
 		return
 	state = State.MENU
+	_hud.menu.open(_belongings(), coins, health, _last_item, _hat.is_worn)
+	_hud.pause(true)
 	Input.mouse_mode = mouse_mode()
-	_hud.menu.open(_belongings(), coins, health, _last_item)
 
 
 func _open_map() -> void:
@@ -639,16 +675,16 @@ func _open_map() -> void:
 	if state != State.WALK or _door or maps.is_empty():
 		return
 	state = State.MENU
-	Input.mouse_mode = mouse_mode()
 	_hud.menu.open_map(maps[-1])
+	_hud.pause(true)
+	Input.mouse_mode = mouse_mode()
 
 
 func _leave_menu() -> void:
 	if _hud.menu.chosen_item():
 		_last_item = _hud.menu.chosen_item()
 	state = State.WALK
-	if not is_using_menu:
-		Input.mouse_mode = mouse_mode()
+	_resume()
 
 
 ## Everything the player carries.
@@ -673,8 +709,10 @@ func _gear_item(gear_name: String, text: String, model: String) -> ItemInfo:
 	return _gear[gear_name]
 
 
-func _treat(item: ItemInfo) -> void:
-	_leave_menu()
+func _use_item(item: ItemInfo) -> void:
+	if item.is_hat:
+		change_hat()
+		return
 	state = State.HEAL
 	_treated_with = item
 	_treatment.start(item)
@@ -685,6 +723,12 @@ func _finish_treatment() -> void:
 	health = maxi(health - _treated_with.strength(), 0) as Health
 	_hud.mend(health)
 	state = State.WALK
+
+
+## Puts the hat on, or takes it off again.
+func change_hat() -> void:
+	state = State.HEAL
+	_hat.change()
 
 
 # --- Pistol ------------------------------------------------------------------
@@ -848,6 +892,39 @@ func take_pistol() -> void:
 func take_magazine() -> void:
 	_noise(&"pickup", 0.15)
 	pistol.add_magazine()
+
+
+# --- Saving ------------------------------------------------------------------
+
+## Everything the player has, for run_save.gd.
+func describe() -> Dictionary:
+	return {
+		"keys": keys.map(func(design: LockDesign) -> String: return design.resource_path),
+		"items": items.map(func(item: ItemInfo) -> Dictionary: return item.to_data()),
+		"coins": coins, "hat": _hat.is_worn, "light": equipment.item,
+		"pistol": [pistol.owned, pistol.loaded, pistol.reserve],
+	}
+
+
+func restore(data: Dictionary, saved_health: int) -> void:
+	for path: String in data.get("keys", []):
+		if ResourceLoader.exists(path):
+			keys.append(load(path))
+			_hud.add_key(keys[-1])
+	for item: Dictionary in data.get("items", []):
+		if ResourceLoader.exists(item.get("file", item.get("model", ""))):
+			items.append(ItemInfo.from_data(item))
+	coins = data.get("coins", 0)
+	_hat.wear(data.get("hat", false))
+	if data.get("light", Equipment.Item.NONE) != Equipment.Item.NONE:
+		equipment.take(data.light)
+	var gun: Array = data.get("pistol", [false, 0, 0])
+	pistol.owned = gun[0]
+	pistol.loaded = gun[1]
+	pistol.reserve = gun[2]
+	health = clampi(saved_health, 0, Health.BROKEN) as Health
+	if health != Health.NORMAL:
+		_hud.show_health(health)
 
 
 # --- Keyholes ----------------------------------------------------------------

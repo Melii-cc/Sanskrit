@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="felt"]
+albedo_color = Color(0.11, 0.085, 0.07, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="band"]
+albedo_color = Color(0.36, 0.09, 0.07, 1)
+
+[sub_resource type="StandardMaterial3D" id="lining"]
+albedo_color = Color(0.24, 0.19, 0.14, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="brim"]
+material = SubResource("felt")
+size = Vector3(0.38, 0.02, 0.38)
+
+[sub_resource type="BoxMesh" id="crown"]
+material = SubResource("felt")
+size = Vector3(0.24, 0.13, 0.25)
+
+[sub_resource type="BoxMesh" id="ribbon"]
+material = SubResource("band")
+size = Vector3(0.246, 0.03, 0.256)
+
+[sub_resource type="BoxMesh" id="inside"]
+material = SubResource("lining")
+size = Vector3(0.2, 0.006, 0.21)
+
+[node name="HatModel" type="Node3D"]
+
+[node name="Brim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+mesh = SubResource("brim")
+
+[node name="Crown" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.085, 0)
+mesh = SubResource("crown")
+
+[node name="Ribbon" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.036, 0)
+mesh = SubResource("ribbon")
+
+[node name="Lining" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.001, 0)
+mesh = SubResource("inside")

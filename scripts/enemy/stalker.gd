@@ -58,14 +58,20 @@ const STARE_TIME := 4.5
 const STARE_GAP := 0.7  ## Metres he keeps from the glass.
 const STARE_PAUSE := 25.0  ## Seconds before he does that again instead of coming right away.
 const PREY_SIGHT := 9.0
-const FEED_PRIVACY := 4.0  ## While he eats, he only cares about a player closer than this.
+const FEED_PRIVACY := 1.5  ## Over a body, he only cares about a player closer than this.
 const FEED_LOUD := 0.9  ## Only a shot makes him look up.
 const FEED_REACH := 0.8  ## Metres from him to somebody he grabs,
 const MEAL_REACH := 1.35  ## and to a body on the floor.
 const GRAB_TIME := 0.45  ## Moments of a meal, in seconds.
-const KILL_TIME := 1.7
-const FEAST_TIME := 2.9
-const BITE_GAP := 0.85
+const SHAKE_TIME := 1.0
+const KILL_TIME := 2.2
+const FEAST_TIME := 3.5
+const BITE_GAP := 1.35  ## For every part he
+const TEAR_TIME := 0.55  ## pulls off, this long after bending down for it,
+const MORSEL_TIME := 0.75  ## and swallows this long after that,
+const CHOMPS: Array[float] = [0.26, 0.42, 0.58]  ## in several bites.
+const CLIMB_SPEED := 0.42  ## He is no good on ladders.
+const MOUNT_SPEED := 0.75
 const LOCKER_DOUBT := 35.0  ## Below this percentage he looks inside of lockers,
 const HURRY_DOUBT := 30.0  ## and below this one he runs there.
 
@@ -113,6 +119,15 @@ var _stare_wait := 0.0
 var _prey: Talker
 var _prey_wait := 0.0
 var _bites := 0
+var _morsel: Node3D  ## What he is chewing on,
+var _morsel_time := 0.0  ## for how long,
+var _chomps := 0  ## and how many bites it took so far.
+var _morsel_from := Vector3.ZERO
+var _ladder: Ladder  ## The one he is on.
+var _climb: Array[Vector3] = []  ## The points he still has to pass on it.
+var _climbed := 0.0
+var _swipe := 0.0
+var _goal := Vector3.ZERO
 var _full_at := INF  ## When the meal was over, on the same clock as the moments above.
 var _think := 0.0
 var _place := Vector3i.MAX
@@ -189,6 +204,10 @@ func _physics_process(delta: float) -> void:
 		_think = 0.0
 	_watch(delta)
 
+	if _ladder:
+		_climb_on(delta)
+		_animate(delta)
+		return
 	velocity.x = 0.0
 	velocity.z = 0.0
 	velocity.y = 0.0 if is_on_floor() else velocity.y - _gravity * delta
@@ -213,6 +232,7 @@ func _enter(new_state: State) -> void:
 			_locker.swing(false, 0.8)
 	if state == State.FEED:
 		_prey.let_go()
+		_drop_morsel()
 	state = new_state
 	_pause = 0.0
 	path.clear()
@@ -279,10 +299,14 @@ func _act(delta: float) -> void:
 				if randf() < 0.3:
 					_pause = randf_range(0.8, 2.0)
 		State.INVESTIGATE:
+			if _find_prey(true):
+				return
 			if _follow_path(_pace(alert_speed), delta):
 				_enter(State.SEARCH)
 				_pause = 1.5
 		State.LOST:
+			if _find_prey(true):
+				return
 			if _follow_path(chase_speed, delta):
 				_enter(State.LISTEN)
 		State.LISTEN:
@@ -290,6 +314,8 @@ func _act(delta: float) -> void:
 			if _timer <= 0.0:
 				_enter(State.SEARCH)
 		State.SEARCH:
+			if _find_prey(true):
+				return
 			if _follow_path(_pace(alert_speed), delta):
 				if _start_locker_check():
 					return
@@ -409,6 +435,8 @@ func _chase(delta: float) -> void:
 	_repath -= delta
 	if _repath <= 0.0:
 		_repath = 0.25
+		if _find_prey(true):
+			return
 		_go_to(clue)
 		_no_way = 0.0 if _walkable.can_reach(global_position, clue) else _no_way + 0.25
 		if sees_player and _no_way > NO_WAY_TIME:
@@ -472,12 +500,13 @@ func _stare(delta: float) -> void:
 
 # --- Eating people -----------------------------------------------------------
 
-## Goes for somebody he can see. Returns true if there is one.
-func _find_prey() -> bool:
+## Goes for somebody he can see. Returns true if there is one. While he is after the player, anyone
+## else will do: they are easier to get.
+func _find_prey(on_the_hunt := false) -> bool:
 	if _prey_wait > 0.0:
 		return false
 	for prey: Talker in get_tree().get_nodes_in_group(&"prey"):
-		if not prey.is_prey():
+		if not prey.is_prey(on_the_hunt):
 			continue
 		var eyes := to_global(EYES)
 		var way := prey.face_position() - eyes
@@ -508,23 +537,71 @@ func _feed(delta: float) -> void:
 			_timer = FEAST_TIME - 0.5  # Comes back to finish.
 	_turn_to(_prey.meal_point(), delta)
 	_timer += delta
+	_chew(delta)
 	if _full_at < INF:
-		if _timer > _full_at + 1.6:
+		if _timer > _full_at + 2.2:
 			_enter(State.PATROL)
 			_walkable.rebuild()  # Nobody is standing there any more.
 		return
-	if _prey.fate == Talker.Fate.ALIVE and _timer > GRAB_TIME:
-		_prey.seize(self)
-		Sounds.play(&"whoosh", global_position, 0.8, false)
-	elif _prey.fate == Talker.Fate.HELD and _timer > KILL_TIME:
-		_prey.die()
-		_smear.visible = true
-		Sounds.play(&"bite", global_position, 0.9, false)
-	elif _prey.fate == Talker.Fate.DEAD and _timer > FEAST_TIME + _bites * BITE_GAP:
-		_bites += 1
-		Sounds.play(&"munch", global_position, 0.7, false)
-		if not _prey.lose_part():
-			_full_at = _timer
+	match _prey.fate:
+		Talker.Fate.ALIVE:
+			if _timer > GRAB_TIME:
+				_prey.seize(self)
+				Sounds.play(&"whoosh", global_position, 0.8, false)
+		Talker.Fate.HELD:
+			_prey.lift = smoothstep(GRAB_TIME, SHAKE_TIME, _timer) \
+					* (1.0 - smoothstep(KILL_TIME - 0.12, KILL_TIME, _timer))
+			_prey.near = smoothstep(KILL_TIME - 0.4, KILL_TIME - 0.12, _timer)
+			if _timer > KILL_TIME:
+				_prey.die()
+				Ketchup.stain(_smear)
+				Sounds.play(&"bite", global_position, 0.9, false)
+		Talker.Fate.DEAD:
+			var since := _timer - FEAST_TIME - _bites * BITE_GAP
+			if since > TEAR_TIME:
+				_take_morsel()
+			elif since > TEAR_TIME * 0.4:
+				_prey.strain(_mouth(), smoothstep(TEAR_TIME * 0.4, TEAR_TIME, since))
+
+
+func _mouth() -> Vector3:
+	return _head.to_global(Vector3(0.0, -0.09, -0.17))
+
+
+## Rips off the next part of his meal.
+func _take_morsel() -> void:
+	_drop_morsel()
+	_bites += 1
+	_chomps = 0
+	_morsel_time = 0.0
+	_morsel = _prey.tear_off()
+	_morsel_from = _morsel.global_position
+	Sounds.play(&"bite", global_position, 0.6, false)
+	if _prey.fate == Talker.Fate.EATEN:
+		_full_at = _timer + MORSEL_TIME
+
+
+## Gets what he ripped off into his mouth, and makes it smaller bite by bite.
+func _chew(delta: float) -> void:
+	if not _morsel:
+		return
+	_morsel_time += delta
+	_morsel.global_position = _morsel_from.lerp(_mouth(), smoothstep(0.0, CHOMPS[0], _morsel_time)) \
+			+ Vector3.UP * sin(clampf(_morsel_time / CHOMPS[0], 0.0, 1.0) * PI) * 0.18
+	_morsel.rotation += Vector3(3.0, 5.0, 1.0) * delta * (1.0 if _chomps == 0 else 0.15)
+	if _chomps < CHOMPS.size() and _morsel_time > CHOMPS[_chomps]:
+		_chomps += 1
+		_morsel.scale *= 0.6
+		Ketchup.burst(_prey, _mouth(), 9, 1.8)
+		Sounds.play(&"munch", global_position, 0.6, false)
+	if _morsel_time > MORSEL_TIME:
+		_drop_morsel()
+
+
+func _drop_morsel() -> void:
+	if _morsel:
+		_morsel.queue_free()
+		_morsel = null
 
 
 # --- Senses ------------------------------------------------------------------
@@ -536,7 +613,7 @@ func _watch(delta: float) -> void:
 		_seen_place = Vector3i.MAX
 		return
 	var distance := global_position.distance_to(_player.global_position)
-	if state == State.FEED and distance > FEED_PRIVACY:
+	if state == State.FEED and (_prey.fate != Talker.Fate.DEAD or distance > FEED_PRIVACY):
 		return
 	notice += delta / lerpf(0.2, 1.3, clampf(distance / sight_range, 0.0, 1.0))
 	if notice < 1.0 and state not in [State.CHASE, State.STRIKE, State.LOST] and state not in PLOYS:
@@ -647,6 +724,7 @@ func _hear(at: Vector3, loudness: float) -> void:
 # --- Moving ------------------------------------------------------------------
 
 func _go_to(point: Vector3) -> void:
+	_goal = point
 	path = _walkable.path(global_position, point)
 	_hurried = _grid.percent_at(point) < HURRY_DOUBT
 	_step = 1
@@ -668,6 +746,10 @@ func _follow_path(speed: float, delta: float) -> bool:
 		_step += 1
 	if _step >= path.size():
 		return true
+	var ladder := _walkable.ladder_between(path[_step - 1], path[_step])
+	if ladder:
+		_get_on(ladder, path[_step].y > path[_step - 1].y)
+		return false
 	_turn_to(path[_step], delta)
 	_stuck_time += delta
 	if _stuck_time > 2.5:
@@ -687,6 +769,44 @@ func _follow_path(speed: float, delta: float) -> bool:
 		_stuck_at = global_position
 		_stuck_time = 0.0
 	return false
+
+
+func _get_on(ladder: Ladder, up: bool) -> void:
+	_ladder = ladder
+	_climb = [ladder.climb_point(0.0), ladder.climb_point(ladder.height), ladder.top_point()]
+	if not up:
+		_climb = [ladder.climb_point(ladder.height), ladder.climb_point(0.0), ladder.bottom_point()]
+	velocity = Vector3.ZERO
+	path.clear()
+
+
+## Climbs rung by rung, and goes on to wherever he was going once he is off the ladder.
+func _climb_on(delta: float) -> void:
+	_swipe = maxf(_swipe - delta, 0.0)
+	rotation.y = rotate_toward(rotation.y, _ladder.global_rotation.y, turn_speed * delta)
+	if _player.climbed_ladder() == _ladder and not ignores_player \
+			and absf(_player.global_position.y - global_position.y) < STRIKE_HEIGHT:
+		if _cooldown == 0.0:
+			_cooldown = STRIKE_COOLDOWN
+			_swipe = 0.5
+			_slow = SLOW_TIME
+			Sounds.play(&"whoosh", global_position, 0.8, false)
+			_player.be_hit()
+		return
+	var way := _climb[0] - global_position
+	var is_climbing := absf(way.y) > 0.05
+	var step := (CLIMB_SPEED if is_climbing else MOUNT_SPEED) * (SLOW_PACE if _slow > 0.0 else 1.0) * delta
+	global_position = global_position.move_toward(_climb[0], step)
+	if is_climbing:
+		var before := floori(_climbed / Ladder.RUNG_SPACING)
+		_climbed += step
+		if floori(_climbed / Ladder.RUNG_SPACING) != before:
+			Sounds.play(&"rung", global_position, 0.4, false)
+	if global_position.distance_to(_climb[0]) < 0.01:
+		_climb.pop_front()
+		if _climb.is_empty():
+			_ladder = null
+			_go_to(_goal)
 
 
 ## Opens a door that is in the way. Returns true while he has to wait for it.
@@ -734,16 +854,22 @@ func _animate(delta: float) -> void:
 	if floori(_walked) != before:
 		Sounds.play(&"step", global_position, 0.6 if speed > 2.0 else 0.4, false)
 	var swing := sin(_walked * PI) * minf(speed * 0.35, 0.7)
-	if state == State.FEED and _timer > 0.0:
+	if _ladder:
+		_pose_climb(delta)
+	elif state == State.FEED and _timer > 0.0:
 		_pose_feed(delta)
 	else:
+		var grabs := state == State.FEED and _flat(_prey.meal_point() - global_position).length() < 2.6
 		for i in _limbs.size():
-			_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, swing if i % 2 == 0 else -swing, 0.2)
+			var angle := swing if i % 2 == 0 else -swing
+			if grabs and i >= 2:
+				angle = 1.35 + sin(_time * 14.0 + i) * 0.12  # Already reaching for him.
+			_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, angle, 0.2)
 		_pose_strike(delta)
 
 	# Looks around when standing, sways a little when walking, and stares when chasing.
 	var look := sin(_time * 1.5) * (1.2 if speed < 0.1 else 0.35)
-	if state in [State.CHASE, State.STRIKE, State.WAIT, State.CHECK_LOCKER, State.FEED]:
+	if state in [State.CHASE, State.STRIKE, State.WAIT, State.CHECK_LOCKER, State.FEED] or _ladder:
 		look = -_model.rotation.y  # The face stays on the player while the body twists.
 	elif state == State.STARE:
 		var way := to_local(clue)
@@ -782,29 +908,74 @@ func _pose_strike(delta: float) -> void:
 		_limbs[1].rotation.x = lerpf(_limbs[1].rotation.x, -_side * (slash * 0.55 - rear * 0.2), speed)
 
 
-## Grabs his prey with both arms and bites, then goes down on all fours to eat.
+## One long arm after the other, pressed flat against the ladder.
+func _pose_climb(delta: float) -> void:
+	var speed := minf(delta * 10.0, 1.0)
+	var pull := sin(_climbed / Ladder.RUNG_SPACING * PI * 0.5)
+	_model.rotation = _model.rotation.lerp(Vector3(0.0, 0.0, pull * 0.07), speed)
+	_model.position = _model.position.lerp(Vector3(0.0, absf(pull) * 0.05, 0.0), speed)
+	_head.rotation.x = lerpf(_head.rotation.x, 0.45, speed)
+	_head.rotation.z = lerpf(_head.rotation.z, -pull * 0.2, speed)
+	for i in _limbs.size():
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var angle := 0.45 + side * pull * 0.5 if i < 2 else 2.5 - side * pull * 0.42
+		if i == 2 and _swipe > 0.0:
+			angle = 2.9 - sin(_swipe / 0.5 * PI) * 1.5
+		_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, angle, speed)
+		_limbs[i].rotation.z = lerpf(_limbs[i].rotation.z, 0.0, speed)
+
+
+## Lifts his prey up, shakes it and bites. Then he goes down on all fours, digs in, pulls until
+## something comes off and chews it with his head thrown back. In the end he wipes his mouth.
 func _pose_feed(delta: float) -> void:
-	var speed := minf(delta * 14.0, 1.0)
-	var hold := smoothstep(0.05, GRAB_TIME, _timer) * (1.0 - smoothstep(KILL_TIME + 0.2, KILL_TIME + 0.5, _timer))
-	var bite := smoothstep(KILL_TIME - 0.18, KILL_TIME, _timer) * (1.0 - smoothstep(KILL_TIME + 0.1, KILL_TIME + 0.4, _timer))
-	var crouch := smoothstep(KILL_TIME + 0.4, FEAST_TIME - 0.2, _timer)
+	var speed := minf(delta * 16.0, 1.0)
+	var hold := smoothstep(0.05, GRAB_TIME, _timer) * (1.0 - smoothstep(KILL_TIME + 0.1, KILL_TIME + 0.4, _timer))
+	var lifted := hold * smoothstep(GRAB_TIME, SHAKE_TIME, _timer)
+	var shaking := smoothstep(SHAKE_TIME, SHAKE_TIME + 0.2, _timer) \
+			* (1.0 - smoothstep(KILL_TIME - 0.45, KILL_TIME - 0.3, _timer))
+	var bite := smoothstep(KILL_TIME - 0.14, KILL_TIME, _timer) * (1.0 - smoothstep(KILL_TIME + 0.15, KILL_TIME + 0.4, _timer))
+	var crouch := smoothstep(KILL_TIME + 0.35, FEAST_TIME - 0.2, _timer)
+	var wipe := 0.0
 	if _full_at < INF:
-		crouch *= 1.0 - smoothstep(_full_at + 0.5, _full_at + 1.4, _timer)
-	# Tears at it: down into every bite, then up with a shake.
+		crouch *= 1.0 - smoothstep(_full_at + 0.1, _full_at + 0.9, _timer)
+		wipe = smoothstep(_full_at + 0.8, _full_at + 1.1, _timer) * (1.0 - smoothstep(_full_at + 1.8, _full_at + 2.2, _timer))
+	var dig := 0.0
+	var pull := 0.0
 	var chew := 0.0
-	if _timer > FEAST_TIME and _full_at == INF:
-		chew = sin((_timer - FEAST_TIME) / BITE_GAP * TAU + PI * 0.5)
-	_model.rotation.x = lerpf(_model.rotation.x, hold * 0.08 - bite * 0.3 - crouch * (1.0 + chew * 0.09), speed)
-	_model.rotation.y = lerpf(_model.rotation.y, 0.0, speed)
+	if _timer > FEAST_TIME and _full_at == INF or _morsel:
+		var since := fposmod(_timer - FEAST_TIME, BITE_GAP)
+		dig = smoothstep(0.0, TEAR_TIME * 0.3, since) * (1.0 - smoothstep(TEAR_TIME * 0.4, TEAR_TIME * 0.6, since))
+		pull = smoothstep(TEAR_TIME * 0.4, TEAR_TIME * 0.95, since) * (1.0 - smoothstep(TEAR_TIME, TEAR_TIME + 0.12, since))
+		chew = smoothstep(TEAR_TIME, TEAR_TIME + 0.12, since) * (1.0 - smoothstep(BITE_GAP - 0.2, BITE_GAP, since))
+	var twitch := sin(_timer * 43.0)
+	var swing := sin(_timer * 21.0)
+
+	var lean := hold * 0.05 + lifted * 0.16 - bite * 0.42
+	lean -= crouch * (1.0 + dig * 0.14 - pull * 0.22 - chew * 0.38) - pull * twitch * 0.025
+	_model.rotation.x = lerpf(_model.rotation.x, lean, speed)
+	_model.rotation.y = lerpf(_model.rotation.y, swing * 0.34 * shaking + pull * _bite_side() * 0.3, speed)
+	_model.rotation.z = lerpf(_model.rotation.z, swing * 0.06 * shaking, speed)
 	_model.position.y = lerpf(_model.position.y, crouch * -0.15, speed)
-	_model.position.z = lerpf(_model.position.z, 0.0, speed)
-	_head.rotation.x = lerpf(_head.rotation.x, crouch * 0.25 - bite * 0.5, speed)
-	_head.rotation.z = lerpf(_head.rotation.z, sin(_timer * 23.0) * 0.35 * crouch * maxf(-chew, 0.0), speed)
+	_model.position.z = lerpf(_model.position.z, crouch * (pull * 0.1 - dig * 0.06), speed)
+	var nod := sin(_timer * 26.0) * 0.16 * chew
+	_head.rotation.x = lerpf(_head.rotation.x, lifted * 0.2 - bite * 0.6 + crouch * (0.25 - dig * 0.35 + chew * 0.75 + nod), speed)
+	_head.rotation.z = lerpf(_head.rotation.z, crouch * (pull * twitch * 0.22 + chew * _bite_side() * 0.3) - lifted * 0.35 * (1.0 - bite), speed)
 	for i: int in [2, 3]:
 		var side := 1.0 if i == 2 else -1.0
-		var tear := crouch * chew * 0.25 * side
-		_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, hold * 1.6 + crouch * 1.85 + tear, speed)
-		_limbs[i].rotation.z = lerpf(_limbs[i].rotation.z, side * (crouch * 0.25 - hold * 0.12), speed)
-		_limbs[i].scale.y = lerpf(_limbs[i].scale.y, 1.0, speed)
+		# One hand holds the body down while the other one brings the food up.
+		var feeds := chew * (1.0 if side == _bite_side() else 0.0)
+		var raise := hold * 1.5 + lifted * 0.35 + crouch * (1.85 - dig * 0.2 + pull * 0.3 + feeds * 0.95)
+		var spread := crouch * (0.25 - feeds * 0.5) - hold * 0.12
+		if side > 0.0:
+			raise += wipe * 2.35
+			spread += wipe * (-0.55 + sin(_timer * 9.0) * 0.2)
+		_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, raise, speed)
+		_limbs[i].rotation.z = lerpf(_limbs[i].rotation.z, side * spread, speed)
+		_limbs[i].scale.y = lerpf(_limbs[i].scale.y, 1.0 - feeds * 0.25 - wipe * (0.2 if side > 0.0 else 0.0), speed)
 	_limbs[0].rotation.x = lerpf(_limbs[0].rotation.x, crouch * 2.1, speed)
 	_limbs[1].rotation.x = lerpf(_limbs[1].rotation.x, crouch * -0.15, speed)
+
+
+## He pulls to the other side every time.
+func _bite_side() -> float:
+	return 1.0 if _bites % 2 == 0 else -1.0

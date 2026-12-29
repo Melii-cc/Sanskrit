@@ -40,8 +40,18 @@
 [ext_resource type="Script" path="res://scripts/ui/book_view.gd" id="28"]
 [ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="29"]
 
-[sub_resource type="StyleBoxEmpty" id="nothing"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="30"]
+[ext_resource type="Shader" path="res://shaders/menu_backdrop.gdshader" id="31"]
+[ext_resource type="PackedScene" path="res://scenes/player/worn_hat.tscn" id="32"]
+[ext_resource type="Script" path="res://scripts/run_save.gd" id="33"]
 
+[sub_resource type="ShaderMaterial" id="backdrop"]
+resource_local_to_scene = true
+shader = ExtResource("31")
+shader_parameter/amount = 0.0
+shader_parameter/reach = 0.035
+
+[sub_resource type="StyleBoxEmpty" id="nothing"]
 [sub_resource type="ShaderMaterial" id="broken_glass"]
 resource_local_to_scene = true
 shader = ExtResource("16")
@@ -210,6 +220,8 @@ spot_angle_attenuation = 1.6
 
 [node name="Treatment" parent="Head/Camera" instance=ExtResource("25")]
 
+[node name="WornHat" parent="Head/Camera" instance=ExtResource("32")]
+
 [node name="PeekCamera" type="Camera3D" parent="."]
 top_level = true
 near = 0.03
@@ -229,7 +241,11 @@ script = ExtResource("18")
 [node name="Microphone" type="Node" parent="Breathing"]
 script = ExtResource("19")
 
+[node name="RunSave" type="Node" parent="."]
+script = ExtResource("33")
+
 [node name="HUD" type="CanvasLayer" parent="."]
+process_mode = 3
 script = ExtResource("3")
 
 [node name="Screen" type="SubViewport" parent="HUD"]
@@ -419,6 +435,24 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="PauseMenu" type="Control" parent="HUD/Screen"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("30")
+
+[node name="Pointer" type="Control" parent="HUD/Screen/PauseMenu"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="Death" type="Control" parent="HUD/Screen"]
 visible = false
 anchors_preset = 15
@@ -460,6 +494,20 @@ script = ExtResource("15")
 visible = false
 texture_filter = 1
 material = SubResource("broken_glass")
+mouse_filter = 2
+
+[node name="BackdropCopy" type="BackBufferCopy" parent="HUD"]
+visible = false
+copy_mode = 2
+
+[node name="Backdrop" type="ColorRect" parent="HUD"]
+visible = false
+material = SubResource("backdrop")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 
 [node name="Picture" type="TextureRect" parent="HUD"]
