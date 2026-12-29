@@ -23,3 +23,14 @@ func play(sound: StringName, at: Vector3, loudness: float, by_player := true) ->
 	player.global_position = at
 	player.finished.connect(player.queue_free)
 	player.play()
+
+
+## A sound of the interface. It comes from nowhere, and the enemy can't hear it.
+func play_flat(sound: StringName, loudness: float, pitch := 1.0) -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = load("res://assets/sounds/%s.wav" % sound)
+	player.volume_db = linear_to_db(clampf(loudness, 0.03, 1.0)) + VOLUME_DB
+	player.pitch_scale = pitch
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()

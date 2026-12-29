@@ -10,7 +10,13 @@ const GLYPHS := {
 	"S": "34216", "T": "72222", "U": "55557", "V": "55552", "W": "55775", "X": "55255",
 	"Y": "55222", "Z": "71247", "0": "75557", "1": "26227", "2": "71747", "3": "71717",
 	"4": "55711", "5": "74717", "6": "74757", "7": "71122", "8": "75757", "9": "75717",
-	"/": "11244", "-": "00700", ".": "00002", "[": "64446", "]": "31113",
+	"/": "11244", "-": "00700", ".": "00002", "[": "64446", "]": "31113", "+": "02720",
+	",": "00024", "!": "22202", "?": "71202", "'": "22000", "\"": "55000", ":": "02020",
+	"(": "24442", ")": "21112", ">": "42124", "Ä": "52575", "Ö": "52552", "Ü": "50557",
+}
+## Letters that can't be told apart in 3 pixels: their width, then one number per row.
+const WIDE_GLYPHS := {
+	"M": [5, 17, 27, 21, 17, 17], "N": [4, 9, 13, 11, 9, 9], "W": [5, 17, 17, 21, 27, 17],
 }
 const FRAMES_PER_SECOND := 9.0
 
@@ -48,25 +54,43 @@ func _draw() -> void:
 
 func _draw_line(line: String, y: float) -> void:
 	var time := floorf(_time * FRAMES_PER_SECOND) / FRAMES_PER_SECOND
-	var x := size.x - line.length() * 4.0 * pixel
+	var x := size.x - line_width(line) * pixel
 	if centered:
 		x = floorf(x * 0.5)
 	for i in line.length():
 		# Every letter bobs by whole pixels, slightly after the one before it.
 		var bob := roundf(sin(time * 5.0 + i * 0.8) * 0.9)
-		_draw_glyph(line[i], Vector2(x + i * 4.0 * pixel, y + bob * pixel))
+		draw_glyph(self, line[i], Vector2(x, y + bob * pixel), pixel, color)
+		x += line_width(line[i]) * pixel
 
 
-func _draw_glyph(character: String, at: Vector2) -> void:
+## Draws a line of small text that stands still, starting at its top left corner.
+static func draw_line_at(canvas: CanvasItem, line: String, at: Vector2, ink: Color) -> void:
+	for character in line.to_upper():
+		draw_glyph(canvas, character, at, 1.0, ink)
+		at.x += line_width(character)
+
+
+## In dots, with the gap after each letter.
+static func line_width(line: String) -> float:
+	var width := 0.0
+	for character in line.to_upper():
+		width += WIDE_GLYPHS[character][0] + 1.0 if character in WIDE_GLYPHS else 4.0
+	return width
+
+
+static func draw_glyph(canvas: CanvasItem, character: String, at: Vector2, dot: float, ink: Color) -> void:
+	var wide: Array = WIDE_GLYPHS.get(character, [])
 	var rows: String = GLYPHS.get(character, "00000")
+	var columns: int = wide[0] if wide else 3
 	for shadow: bool in [true, false]:
 		for row in 5:
-			var bits := rows[row].to_int()
-			for column in 3:
-				if bits & (4 >> column):
-					var spot := at + Vector2(column, row) * pixel
+			var bits: int = wide[row + 1] if wide else rows[row].to_int()
+			for column in columns:
+				if bits & (1 << (columns - 1 - column)):
+					var spot := at + Vector2(column, row) * dot
 					if shadow:
-						draw_rect(Rect2(spot + Vector2(pixel, pixel), Vector2(pixel, pixel)),
+						canvas.draw_rect(Rect2(spot + Vector2(dot, dot), Vector2(dot, dot)),
 								Color(0.0, 0.0, 0.0, 0.8))
 					else:
-						draw_rect(Rect2(spot, Vector2(pixel, pixel)), color)
+						canvas.draw_rect(Rect2(spot, Vector2(dot, dot)), ink)

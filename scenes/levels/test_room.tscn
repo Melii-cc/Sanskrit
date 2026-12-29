@@ -23,6 +23,57 @@
 
 [ext_resource type="PackedScene" path="res://scenes/world/stairs.tscn" id="19"]
 
+[ext_resource type="PackedScene" path="res://scenes/story/text_trigger.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://scenes/story/talker.tscn" id="21"]
+[ext_resource type="Script" path="res://scripts/story/dialog.gd" id="22"]
+[ext_resource type="Script" path="res://scripts/story/dialog_answer.gd" id="23"]
+[ext_resource type="PackedScene" path="res://scenes/items/coins.tscn" id="24"]
+[ext_resource type="PackedScene" path="res://scenes/items/book.tscn" id="25"]
+
+[sub_resource type="Resource" id="talk_who"]
+script = ExtResource("22")
+speaker = "Stranger"
+pages = Array[String](["Tall. Thin. Eyes like two candles.", "It lost its face down in the lab. Now it borrows other people's."])
+voice = 0.75
+
+[sub_resource type="Resource" id="talk_help"]
+script = ExtResource("22")
+speaker = "Stranger"
+pages = Array[String](["Lockers. But only if it did not see you get in.", "And breathe quietly."])
+voice = 0.75
+
+[sub_resource type="Resource" id="talk_rude"]
+script = ExtResource("22")
+speaker = "Stranger"
+pages = Array[String](["Hm. They all say that."])
+voice = 0.75
+
+[sub_resource type="Resource" id="answer_who"]
+script = ExtResource("23")
+text = "What is it?"
+then = SubResource("talk_who")
+
+[sub_resource type="Resource" id="answer_help"]
+script = ExtResource("23")
+text = "Where can I hide?"
+then = SubResource("talk_help")
+
+[sub_resource type="Resource" id="answer_rude"]
+script = ExtResource("23")
+text = "I am not afraid."
+then = SubResource("talk_rude")
+
+[sub_resource type="Resource" id="answer_leave"]
+script = ExtResource("23")
+text = "Leave"
+
+[sub_resource type="Resource" id="talk_start"]
+script = ExtResource("22")
+speaker = "Stranger"
+pages = Array[String](["You should not be out here. Not at night.", "Something walks around that house. It listens, and it remembers where you have been.", "What do you want to know?"])
+answers = Array[ExtResource("23")]([SubResource("answer_who"), SubResource("answer_help"), SubResource("answer_rude"), SubResource("answer_leave")])
+voice = 0.75
+
 [sub_resource type="FastNoiseLite" id="dirt_noise"]
 frequency = 0.09
 fractal_octaves = 4
@@ -390,6 +441,25 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2.6, -3)
 light_color = Color(1, 0.8, 0.55, 1)
 shadow_enabled = true
 omni_range = 7.0
+
+[node name="Stranger" parent="." instance=ExtResource("21")]
+transform = Transform3D(-0.707, 0, -0.707, 0, 1, 0, 0.707, 0, -0.707, -5.4, 0, 8.4)
+dialog = SubResource("talk_start")
+
+[node name="HouseText" parent="." instance=ExtResource("20")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -1.4)
+pages = Array[String](["Somebody was here. The dust is still moving.", "I should stay quiet."])
+size = Vector3(3, 2, 1.6)
+
+[node name="CoinsOutside" parent="." instance=ExtResource("24")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0, 5.2)
+
+[node name="CoinsHouse" parent="." instance=ExtResource("24")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -4, 0, -4.9)
+
+[node name="Book" parent="." instance=ExtResource("25")]
+transform = Transform3D(0.88, 0, 0.47, 0, 1, 0, -0.47, 0, 0.88, -3.9, 0, 4.4)
+title = "Torn diary"
 
 [node name="EnemySystem" parent="." instance=ExtResource("16")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -8)

@@ -10,6 +10,7 @@ enum State {
 	PEEK,
 	DEAD,
 	HIDE,  ## Inside a locker.
+	TALK,
 }
 
 enum Health { NORMAL, HURT, BROKEN }  ## One more hit after broken is death.
@@ -44,6 +45,8 @@ const IMPACT := preload("res://scenes/world/bullet_impact.tscn")
 const SHAKE_ANGLE := 0.055  ## Radians at full strength.
 const SHAKE_FADE := 2.2  ## Strength lost per second.
 
+const TALK_ASIDE := 0.24  ## Radians to look past people, which leaves room for the answers.
+
 const LOOK_FOV := 75.0
 const AIM_FOV := 52.0
 const HIDE_TURN := Vector2(0.55, 0.3)  ## How far the head can turn in a locker, in radians.
@@ -67,6 +70,8 @@ var state := State.WALK
 var health := Health.NORMAL
 var is_crouching := false
 var keys: Array[LockDesign] = []
+var books: Array[String] = []
+var coins := 0
 
 var _height := STAND_HEIGHT
 var _stride := 0.0  ## Progress through the current footstep, from 0 to 1.
@@ -86,6 +91,7 @@ var _focus: Object
 var _ladder: Ladder
 var _locker: Locker
 var _found := false  ## The enemy has opened that locker.
+var _talker: Talker
 var _door: Door  ## The door whose handle is being held.
 var _door_hold := 0.0
 var _door_grabbed := false  ## Pushing and pulling it with W and S.
@@ -123,6 +129,7 @@ func _ready() -> void:
 	_hud.match_filter(filter)
 	_hud.track_breathing(breathing)
 	_hud.smashed.connect(func() -> void: Sounds.play(&"shatter", global_position, 1.0))
+	_hud.dialog.closed.connect(_stop_talking)
 	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
 
 
@@ -133,6 +140,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_H:
 		hurt()
+		return
+	if state == State.TALK and event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_hud.dialog.choose(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look(event.relative * mouse_sensitivity)
@@ -158,6 +169,8 @@ func _physics_process(delta: float) -> void:
 			_update_peek()
 		State.HIDE:
 			_update_hiding()
+		State.TALK:
+			_talk(delta)
 	# Interact only if walking before and after that step, so that the key press that
 	# leaves a ladder or keyhole doesn't immediately start using it again.
 	if started_in == State.WALK and state == State.WALK:
@@ -178,8 +191,8 @@ func _update_hands() -> void:
 	# _toggle_pistol() has already hidden the lantern if that was the pistol.
 	if pistol.drawn and equipment.is_showing_lantern():
 		pistol.holster()
-	var busy := state != State.WALK
-	pistol.lowered = busy or _door_grabbed
+	var busy := state not in [State.WALK, State.TALK]
+	pistol.lowered = busy or _door_grabbed or state == State.TALK
 	pistol.aiming = pistol.drawn and not pistol.lowered and not pistol.is_reloading \
 			and Input.is_action_pressed("aim") and not is_using_menu
 	equipment.lowered = busy or pistol.is_reloading
@@ -212,14 +225,16 @@ func find_in_locker() -> void:
 # --- Health ------------------------------------------------------------------
 
 ## Call this when something wounds the player. Each hit is one level worse.
-func hurt() -> void:
+func hurt(by_monster := false) -> void:
 	if state == State.DEAD or _mercy > 0.0:
 		return
 	_mercy = MERCY_TIME
 	shake(1.0)
 	Sounds.play(&"glass", global_position, 0.6)
+	if state == State.TALK:
+		_hud.dialog.close()
 	if health == Health.BROKEN:
-		_die()
+		_die(by_monster)
 		return
 	health = (health + 1) as Health
 	_hud.show_health(health)
@@ -235,7 +250,7 @@ func _pace() -> float:
 func be_hit() -> void:
 	if state == State.DEAD or _mercy > 0.0:
 		return
-	hurt()
+	hurt(true)
 	if state == State.DEAD:
 		return
 	_rush = RUSH_TIME
@@ -243,14 +258,14 @@ func be_hit() -> void:
 		_leave_locker()
 
 
-func _die() -> void:
+func _die(by_monster: bool) -> void:
 	_let_go_of_door()
 	if _move_tween:
 		_move_tween.kill()
 	breathing.stop()
 	state = State.DEAD
 	velocity = Vector3.ZERO
-	_hud.fall_apart()
+	_hud.fall_apart(by_monster)
 
 
 # --- Camera ------------------------------------------------------------------
@@ -300,6 +315,8 @@ func _update_door_lean(delta: float) -> void:
 # --- Looking -----------------------------------------------------------------
 
 func _look(motion: Vector2) -> void:
+	if state == State.TALK:
+		return
 	if state == State.PEEK:
 		_peek_look.x = clampf(_peek_look.x - motion.x * 0.5, -0.45, 0.45)
 		_peek_look.y = clampf(_peek_look.y - motion.y * 0.5, -0.3, 0.3)
@@ -526,6 +543,44 @@ func _leave_locker() -> void:
 		state = State.WALK)
 
 
+# --- Talking and reading -----------------------------------------------------
+
+## Shows yellow text at the bottom of the screen, without stopping the player.
+func read_text(pages: Array[String]) -> void:
+	_hud.dialog.show_text(pages)
+
+
+## Stands still and listens until everything is said. A hit ends it early.
+func talk(dialog: Dialog, talker: Talker) -> void:
+	state = State.TALK
+	_talker = talker
+	_hud.dialog.open(dialog)
+
+
+func _talk(delta: float) -> void:
+	velocity = Vector3(0.0, 0.0 if is_on_floor() else velocity.y - _gravity * delta, 0.0)
+	move_and_slide()
+	var way := _talker.face_position() - _head.global_position
+	var turn := minf(delta * 5.0, 1.0)
+	rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.z) - TALK_ASIDE, turn)
+	# Slightly below the face, so that the box doesn't cover it.
+	var pitch := atan2(way.y - 0.12, Vector2(way.x, way.z).length())
+	_head.rotation.x = lerpf(_head.rotation.x, pitch, turn)
+
+	if Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("ui_up"):
+		_hud.dialog.choose(-1)
+	if Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("ui_down"):
+		_hud.dialog.choose(1)
+	if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("jump") \
+			or (Input.is_action_just_pressed("hit") and not is_using_menu):
+		_hud.dialog.press()
+
+
+func _stop_talking() -> void:
+	if state == State.TALK:
+		state = State.WALK
+
+
 # --- Pistol ------------------------------------------------------------------
 
 func _toggle_pistol() -> void:
@@ -568,8 +623,11 @@ func _interact(delta: float) -> void:
 	if _door:
 		_hold_door(delta)
 		return
-	if Input.is_action_just_pressed("hit") and not is_using_menu and pistol.drawn:
-		_shoot()
+	if Input.is_action_just_pressed("hit") and not is_using_menu:
+		if pistol.drawn:
+			_shoot()
+		else:
+			_hud.dialog.press()
 
 	var door := Door.from_collider(_focus)
 	if Input.is_action_just_pressed("interact"):
@@ -579,6 +637,8 @@ func _interact(delta: float) -> void:
 			_mount_ladder(_focus)
 		elif _focus is Interactable and _focus.can_interact(self):
 			_focus.interact(self)
+		else:
+			_hud.dialog.press()
 	elif pistol.drawn:
 		if Input.is_action_just_pressed("reload"):
 			pistol.reload()
@@ -645,7 +705,20 @@ func add_key(design: LockDesign) -> void:
 	if design not in keys:
 		keys.append(design)
 		_hud.add_key(design)
+		_hud.pickups.add_item(design.name + " key")
 	_noise(&"pickup", 0.15)
+
+
+func take_book(title: String) -> void:
+	_noise(&"pickup", 0.15)
+	books.append(title)
+	_hud.pickups.add_item(title)
+
+
+func take_coins(amount: int) -> void:
+	_noise(&"coins", 0.15)
+	coins += amount
+	_hud.pickups.add_coins(amount)
 
 
 ## Picks up a light and returns the one that has to be left behind, if any.
@@ -729,5 +802,5 @@ func _update_prompt() -> void:
 					lines.append(label)
 				else:
 					icon = HandIcon.Kind.USE
-	_hud.show_ammo(pistol.drawn, pistol.loaded)
-	_hud.show_state(icon, "\n".join(lines), state not in [State.PEEK, State.HIDE] and not pistol.aiming and not _door_grabbed)
+	_hud.show_ammo(pistol.drawn and state != State.TALK, pistol.loaded)
+	_hud.show_state(icon, "\n".join(lines), state not in [State.PEEK, State.HIDE, State.TALK] and not pistol.aiming and not _door_grabbed)

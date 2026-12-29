@@ -28,18 +28,28 @@ var _dot := 6.0  ## Size of a big pixel, in real screen pixels.
 @onready var _corner: PixelText = $Screen/CornerText
 @onready var _ammo: AmmoBlocks = $Screen/Ammo
 @onready var _keys: HBoxContainer = $Screen/Keys
+@onready var _meter: SoundMeter = $Screen/SoundMeter
+@onready var pickups: PickupList = $Screen/Pickups
+@onready var dialog: DialogBox = $Screen/Dialog
 
 
 func _ready() -> void:
 	_picture.texture = _screen.get_texture()
 	_shard_picture.texture = _shards.get_texture()
-	_glass.fallen.connect(_offer_respawn)
+	_glass.fallen.connect(_show_death)
+	_death.button_shown.connect(_offer_respawn)
 	_glass.struck.connect(smashed.emit)
 	_respawn.pressed.connect(respawn_pressed.emit)
 	_respawn.mouse_entered.connect(func() -> void: _death.hovered = true)
 	_respawn.mouse_exited.connect(func() -> void: _death.hovered = false)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _respawn.visible and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+		get_viewport().set_input_as_handled()
+		respawn_pressed.emit()
 
 
 ## Takes over the look of the filter that covers the world.
@@ -68,6 +78,9 @@ func show_state(icon: HandIcon.Kind, text: String, crosshair: bool) -> void:
 	if _corner.text != text:
 		_corner.text = text
 	_crosshair.visible = crosshair and icon == HandIcon.Kind.NONE
+	_meter.visible = not dialog.has_box()
+	# Messages about items stack up above whatever else is in the corner.
+	pickups.lift = _corner.lift + (9.0 if text else 0.0)
 
 
 func show_ammo(shown: bool, loaded: int) -> void:
@@ -93,8 +106,9 @@ func show_health(level: Player.Health) -> void:
 	create_tween().tween_method(_set_red, 0.45, REDNESS[level], 0.7).set_ease(Tween.EASE_OUT)
 
 
-## Freezes the picture and lets it fall to pieces, then offers to respawn.
-func fall_apart() -> void:
+## Freezes the picture and lets it fall to pieces, then offers to respawn. The enemy smashes it
+## with a single blow.
+func fall_apart(by_monster := false) -> void:
 	var frame := get_viewport().get_texture().get_image()
 	if not frame or frame.is_empty():
 		frame = Image.create_empty(get_window().size.x, get_window().size.y, false, Image.FORMAT_RGB8)
@@ -103,12 +117,17 @@ func fall_apart() -> void:
 		part.process_mode = Node.PROCESS_MODE_DISABLED
 	_shard_picture.visible = true
 	_shard_picture.material.set_shader_parameter(&"falling", true)
-	_glass.fall(ImageTexture.create_from_image(frame), _dot)
+	_death.by_monster = by_monster
+	_glass.fall(ImageTexture.create_from_image(frame), _dot, by_monster)
+
+
+func _show_death() -> void:
+	_death.visible = true
+	_death.process_mode = Node.PROCESS_MODE_INHERIT
+	_death.start()
 
 
 func _offer_respawn() -> void:
-	_death.visible = true
-	_death.process_mode = Node.PROCESS_MODE_INHERIT
 	_respawn.visible = true
 	_fit()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

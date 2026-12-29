@@ -31,6 +31,9 @@
 
 [ext_resource type="Script" path="res://scripts/ui/debug_menu.gd" id="22"]
 
+[ext_resource type="Script" path="res://scripts/ui/dialog_box.gd" id="23"]
+[ext_resource type="Script" path="res://scripts/ui/pickup_list.gd" id="24"]
+
 [sub_resource type="StyleBoxEmpty" id="nothing"]
 
 [sub_resource type="ShaderMaterial" id="broken_glass"]
@@ -336,6 +339,31 @@ grow_vertical = 0
 mouse_filter = 2
 script = ExtResource("20")
 
+[node name="Pickups" type="Control" parent="HUD/Screen"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -145.0
+offset_top = -70.0
+offset_right = -5.0
+offset_bottom = -3.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("24")
+
+[node name="Dialog" type="Control" parent="HUD/Screen"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("23")
+
 [node name="Death" type="Control" parent="HUD/Screen"]
 visible = false
 anchors_preset = 15
@@ -345,42 +373,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("17")
-
-[node name="Title" type="Control" parent="HUD/Screen/Death"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -80.0
-offset_top = -40.0
-offset_right = 81.0
-offset_bottom = 5.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("11")
-pixel = 3.0
-centered = true
-color = Color(0.7, 0.07, 0.05, 1)
-text = "YOU DIED"
-
-[node name="Label" type="Control" parent="HUD/Screen/Death"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -23.0
-offset_top = 10.0
-offset_right = 24.0
-offset_bottom = 23.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("11")
-centered = true
-text = "RESPAWN"
 
 [node name="Shards" type="SubViewport" parent="HUD"]
 disable_3d = true

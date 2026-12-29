@@ -33,6 +33,9 @@ const STRIKE_REACH := 1.9  ## How far away a hit still lands once he has started
 const STRIKE_HEIGHT := 1.8  ## How far above or below him he can hit, enough for any spot on stairs.
 const STRIKE_WINDUP := 0.35
 const STRIKE_TIME := 0.8
+const STRIKE_COOLDOWN := 1.2  ## Seconds after a hit before he can raise his arm again,
+const LOCKER_COOLDOWN := 3.0  ## or after dragging someone out of a locker, who can't run right away.
+const LUNGE_DISTANCE := 0.9  ## He keeps coming this close while raising his arm.
 const SLOW_TIME := 3.0  ## After a hit he is slowed for this long,
 const SLOW_PACE := 0.3  ## to this share of his speed.
 const THINK_TIME := 0.1  ## Seconds between updates of the patrol grid.
@@ -81,6 +84,7 @@ var _spots: Array[int] = []
 var _hurried := false
 var _has_struck := false
 var _slow := 0.0
+var _cooldown := 0.0
 var _think := 0.0
 var _place := Vector3i.MAX
 var _no_way := 0.0
@@ -131,6 +135,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_bored = maxf(_bored - delta, 0.0)
 	_slow = maxf(_slow - delta, 0.0)
+	_cooldown = maxf(_cooldown - delta, 0.0)
 	_note_lockers()
 	_think += delta
 	var place := _grid.place_at(global_position)
@@ -201,6 +206,7 @@ func _enter(new_state: State) -> void:
 		State.STRIKE:
 			_timer = 0.0
 			_has_struck = false
+			_go_to(clue)
 		State.AMBUSH:
 			_timer = 0.0
 			_go_to_tile(_grid.closest_beside(clue, global_position, []))
@@ -347,7 +353,7 @@ func _chase(delta: float) -> void:
 			return
 	if sees_player and _no_way == 0.0 and _is_within(STRIKE_DISTANCE):
 		_turn_to(clue, delta)
-		if _slow == 0.0:
+		if _cooldown == 0.0:
 			_enter(State.STRIKE)
 		return
 	_follow_path(chase_speed, delta)
@@ -365,8 +371,11 @@ func _strike(delta: float) -> void:
 	if _timer >= STRIKE_WINDUP and not _has_struck:
 		_has_struck = true
 		if sees_player and _is_within(STRIKE_REACH):
+			_cooldown = LOCKER_COOLDOWN if _player.hiding_place() else STRIKE_COOLDOWN
 			_player.be_hit()
 			_slow = SLOW_TIME
+	elif not _has_struck and not _is_within(LUNGE_DISTANCE):
+		_follow_path(chase_speed, delta)
 	elif _timer >= STRIKE_TIME:
 		_enter(State.CHASE)
 

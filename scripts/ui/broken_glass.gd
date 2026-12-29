@@ -14,7 +14,7 @@ const BREAK_TIME := 0.3  ## How long cracks take to run from the impacts to the 
 const CRUMBLE_SHARE := 0.62
 const CRUMBLE_TIME := 1.0
 const FALL_DELAY := 0.35  ## Between a shard cracking and coming loose.
-const BLOW_TIME := 1.6
+const BLOW_TIME := 1.6  ## When that blow lands. It can also come first and leave nothing to crumble.
 const BLOW_FREEZE := 0.07  ## The smashed glass hangs for a moment before it bursts.
 const GRAVITY := 520.0
 ## Where something hit the glass, as a share of the screen. Cracks spread from these.
@@ -46,6 +46,7 @@ var _picture_size := Vector2.ONE  ## Its size in big pixels.
 var _time := 0.0
 var _splinters: Array[Shard] = []  ## What the middle is smashed into.
 var _struck := false
+var _blow_at := BLOW_TIME
 var _done := false
 
 
@@ -62,10 +63,10 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	queue_redraw()
-	if not _struck and _time >= BLOW_TIME:
+	if not _struck and _time >= _blow_at:
 		_struck = true
 		struck.emit()
-	if not _done and _time > BLOW_TIME + BLOW_FREEZE + sqrt(2.0 * size.y / GRAVITY) + 0.4:
+	if not _done and _time > _blow_at + BLOW_FREEZE + sqrt(2.0 * size.y / GRAVITY) + 0.4:
 		_done = true
 		fallen.emit()
 
@@ -102,7 +103,9 @@ func _distance_to_impact(shard: Shard) -> float:
 
 
 ## Lets [param picture] fall to pieces. One big pixel is [param dot] of its pixels wide.
-func fall(picture: Texture2D, dot: float) -> void:
+## With [param at_once], a single blow smashes all of it.
+func fall(picture: Texture2D, dot: float, at_once := false) -> void:
+	_blow_at = 0.0 if at_once else BLOW_TIME
 	_picture = picture
 	_picture_size = picture.get_size() / dot
 	_time = 0.0
@@ -111,7 +114,7 @@ func fall(picture: Texture2D, dot: float) -> void:
 
 
 func _plan_fall() -> void:
-	var left := CRUMBLE_SHARE * size.x * size.y
+	var left := CRUMBLE_SHARE * size.x * size.y if _blow_at > 0.0 else 0.0
 	var crumbling := 0
 	while crumbling < _shards.size() and left > 0.0:
 		left -= _shards[crumbling].area
@@ -141,8 +144,8 @@ func _smash(shard: Shard) -> void:
 		var splinter := Shard.new()
 		splinter.points = corners
 		splinter.centre = (corners[0] + corners[1] + corners[2]) / 3.0
-		splinter.breaks_at = BLOW_TIME
-		splinter.falls_at = BLOW_TIME + BLOW_FREEZE
+		splinter.breaks_at = _blow_at
+		splinter.falls_at = _blow_at + BLOW_FREEZE
 		splinter.glint = [randf_range(0.2, 1.0), randf_range(0.2, 1.0), randf_range(0.2, 1.0)]
 		var outwards := (splinter.centre - size * 0.5).normalized()
 		splinter.drift = outwards * randf_range(60.0, 230.0) + Vector2(0.0, -40.0)
@@ -175,7 +178,7 @@ func _draw() -> void:
 
 func _draw_falling() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
-	var since_blow := _time - BLOW_TIME
+	var since_blow := _time - _blow_at
 	var jolt := Vector2.ZERO
 	if since_blow >= 0.0:
 		var strength := maxf(1.0 - since_blow / 0.35, 0.0)

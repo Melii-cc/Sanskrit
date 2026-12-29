@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/book_pickup.gd" id="1"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.42, 0.24, 0.46)
+
+[sub_resource type="StandardMaterial3D" id="leather"]
+albedo_color = Color(0.36, 0.09, 0.07, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="paper"]
+albedo_color = Color(0.8, 0.73, 0.56, 1)
+
+[sub_resource type="StandardMaterial3D" id="gold"]
+albedo_color = Color(0.8, 0.6, 0.22, 1)
+metallic = 0.3
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="cover_mesh"]
+material = SubResource("leather")
+size = Vector3(0.22, 0.01, 0.3)
+
+[sub_resource type="BoxMesh" id="spine_mesh"]
+material = SubResource("leather")
+size = Vector3(0.012, 0.06, 0.3)
+
+[sub_resource type="BoxMesh" id="pages_mesh"]
+material = SubResource("paper")
+size = Vector3(0.2, 0.042, 0.28)
+
+[sub_resource type="BoxMesh" id="bar_mesh"]
+material = SubResource("gold")
+size = Vector3(0.09, 0.004, 0.02)
+
+[sub_resource type="BoxMesh" id="post_mesh"]
+material = SubResource("gold")
+size = Vector3(0.02, 0.004, 0.13)
+
+[node name="Book" type="StaticBody3D"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("1")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+shape = SubResource("shape")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+mesh = SubResource("cover_mesh")
+
+[node name="Pages" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.003, 0.03, 0)
+mesh = SubResource("pages_mesh")
+
+[node name="Front" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.056, 0)
+mesh = SubResource("cover_mesh")
+
+[node name="Spine" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.107, 0.03, 0)
+mesh = SubResource("spine_mesh")
+
+[node name="Post" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.005, 0.063, 0)
+mesh = SubResource("post_mesh")
+
+[node name="Bar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.005, 0.063, 0.03)
+mesh = SubResource("bar_mesh")
