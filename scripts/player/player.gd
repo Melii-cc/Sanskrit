@@ -101,6 +101,7 @@ var _door_hold := 0.0
 var _door_grabbed := false  ## Pushing and pulling it with W and S.
 var _grab_distance := 0.0
 var _last_rung := 0
+var _planks: Planks  ## Being unscrewed.
 var _peek_door: Door
 var _peek_basis := Basis.IDENTITY
 var _peek_look := Vector2.ZERO
@@ -117,6 +118,8 @@ var _peek_tween: Tween
 @onready var _treatment: Treatment = $Head/Camera/Treatment
 @onready var _hat: WornHat = $Head/Camera/WornHat
 @onready var _run: RunSave = $RunSave
+@onready var _knife: KnifeArm = $Head/Camera/KnifeArm
+@onready var _surroundings: Surroundings = $Surroundings
 @onready var _motion: HeadMotion = $HeadMotion
 @onready var breathing: Breathing = $Breathing
 @onready var _peek_camera: Camera3D = $PeekCamera
@@ -140,7 +143,7 @@ func _ready() -> void:
 	_hud.options.reset_requested.connect(_reset_run)
 	_hud.options.quit_requested.connect(func() -> void:
 		_run.save()
-		get_tree().quit())  # Until there is a main menu to go to.
+		Stage.go_to(Stage.MAIN_MENU))
 	_treatment.finished.connect(_finish_treatment)
 	_hat.finished.connect(func() -> void: state = State.WALK)
 	_hud.respawn_pressed.connect(func() -> void: get_tree().reload_current_scene())
@@ -163,9 +166,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("inventory"):
 		_open_menu()
-		return
-	if event.is_action_pressed("map"):
-		_open_map()
 		return
 	# For testing, until there is something that attacks. Not part of the finished game.
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
@@ -211,6 +211,7 @@ func _physics_process(delta: float) -> void:
 		_interact(delta)
 	else:
 		_let_go_of_door()
+		_put_wrench_away()
 	_update_hands()
 	_update_camera(delta)
 	_update_prompt()
@@ -222,12 +223,12 @@ func _update_hands() -> void:
 	# _toggle_pistol() has already hidden the lantern if that was the pistol.
 	if pistol.drawn and equipment.is_showing_lantern():
 		pistol.holster()
-	var busy := state not in [State.WALK, State.TALK]
-	pistol.lowered = busy or _door_grabbed or state == State.TALK
+	var busy := state not in [State.WALK, State.TALK] or _knife.is_active
+	pistol.lowered = busy or _door_grabbed or _planks != null or state == State.TALK
 	pistol.aiming = pistol.drawn and not pistol.lowered and not pistol.is_reloading \
 			and Input.is_action_pressed("aim") and not is_using_menu
 	equipment.lowered = busy or pistol.is_reloading
-	equipment.left_handed = pistol.drawn
+	equipment.left_handed = pistol.drawn or _planks != null
 
 
 # --- For the enemy ------------------------------------------------------------
@@ -266,9 +267,12 @@ func hurt(by_monster := false) -> void:
 		return
 	_mercy = MERCY_TIME
 	shake(1.0)
+	Sounds.play(&"player_hit", global_position, 0.9, false)
 	Sounds.play(&"glass", global_position, 0.6)
 	if state == State.TALK:
 		_hud.dialog.close()
+	elif state == State.PEEK:
+		_stop_peeking()
 	elif state == State.HEAL:
 		_treatment.cancel()  # Nothing is used up.
 		_hat.cancel()
@@ -298,6 +302,55 @@ func be_hit() -> void:
 		_leave_locker()
 	elif state == State.LADDER:
 		_leave_ladder(_ladder.global_basis.z * 1.5)  # Torn off.
+
+
+## The enemy's arm comes down. With a knife, the player is faster: nothing happens to them, the knife
+## is gone, and he is stunned. Returns whether they had one.
+func fight_back(enemy: Stalker) -> bool:
+	if _knife.is_active:
+		return true
+	var blade := find_tool(ItemInfo.Tool.KNIFE)
+	if not blade or state == State.DEAD:
+		return false
+	items.erase(blade)
+	_mercy = MERCY_TIME
+	shake(0.7)
+	if state == State.TALK:
+		_hud.dialog.close()
+	elif state == State.HEAL:
+		_treatment.cancel()
+		_hat.cancel()
+		state = State.WALK
+	elif state == State.PEEK:
+		_stop_peeking()
+	if state == State.WALK:
+		_face(enemy.global_position + Vector3.UP * 1.3)
+	elif state == State.HIDE:
+		_leave_locker()
+	Sounds.play(&"whoosh", global_position, 0.5, false)
+	_knife.stab(func() -> void:
+		shake(0.8)
+		enemy.be_stabbed(global_position))
+	return true
+
+
+## Turns to something in an instant, and holds still for as long as a stab takes.
+func _face(point: Vector3) -> void:
+	var way := point - _head.global_position
+	var yaw := rotation.y + angle_difference(rotation.y, atan2(-way.x, -way.z))
+	var tween := _begin_scripted_move()
+	tween.tween_property(self, "rotation:y", yaw, 0.14)
+	tween.parallel().tween_property(_head, "rotation:x", atan2(way.y, Vector2(way.x, way.z).length()), 0.14)
+	tween.tween_interval(0.4)
+	tween.tween_callback(func() -> void: state = State.WALK)
+
+
+## The first item of that kind, or null.
+func find_tool(tool: ItemInfo.Tool) -> ItemInfo:
+	for item in items:
+		if item.tool == tool:
+			return item
+	return null
 
 
 func _die(by_monster: bool) -> void:
@@ -400,7 +453,7 @@ func _walk(delta: float) -> void:
 	var on_floor := is_on_floor()
 	if on_floor:
 		if _fall_speed > 1.5:
-			_noise(&"step", clampf(_fall_speed / 8.0, 0.35, 1.0))
+			_noise(_surroundings.step_sound(), clampf(_fall_speed / 8.0, 0.35, 1.0))
 			shake(clampf(_fall_speed / 10.0, 0.2, 0.8))
 			_motion.landed(clampf(_fall_speed / 6.0, 0.3, 1.0))
 		_fall_speed = 0.0
@@ -424,7 +477,7 @@ func _walk(delta: float) -> void:
 	if _stride >= 1.0:
 		_stride = fmod(_stride, 1.0)
 		_left_foot = not _left_foot
-		_noise(&"step", 0.32)
+		_noise(_surroundings.step_sound(), 0.32)
 
 
 func _update_height(delta: float) -> void:
@@ -671,16 +724,6 @@ func _open_menu() -> void:
 	Input.mouse_mode = mouse_mode()
 
 
-func _open_map() -> void:
-	var maps := items.filter(func(item: ItemInfo) -> bool: return item.is_map())
-	if state != State.WALK or _door or maps.is_empty():
-		return
-	state = State.MENU
-	_hud.menu.open_map(maps[-1])
-	_hud.pause(true)
-	Input.mouse_mode = mouse_mode()
-
-
 func _leave_menu() -> void:
 	if _hud.menu.chosen_item():
 		_last_item = _hud.menu.chosen_item()
@@ -783,6 +826,9 @@ func _interact(delta: float) -> void:
 		else:
 			_hud.dialog.press()
 
+	if _work_on_planks(delta):
+		return
+
 	var door := Door.from_collider(_focus)
 	if Input.is_action_just_pressed("interact"):
 		if door:
@@ -800,6 +846,28 @@ func _interact(delta: float) -> void:
 		_start_peek(door)
 
 
+## Holding E at boards turns their screws, for as long as the player looks at them.
+func _work_on_planks(delta: float) -> bool:
+	var planks := _focus as Planks
+	var door := Door.from_collider(_focus)
+	if door and door.barred:
+		planks = Planks.of(door)
+	if not planks or planks.is_off() or not Input.is_action_pressed("interact") or not find_tool(ItemInfo.Tool.WRENCH) \
+			or not (_planks or Input.is_action_just_pressed("interact")):
+		_put_wrench_away()
+		return false
+	_planks = planks
+	var aim: Vector3 = _look_ray(interact_reach, LOOK_MASK).get("position", planks.global_position)
+	planks.unscrew(aim, _camera.to_global(Vector3(0.35, -0.55, 0.1)), delta)
+	return true
+
+
+func _put_wrench_away() -> void:
+	if _planks:
+		_planks.rest()
+		_planks = null
+
+
 func _use_door(door: Door) -> void:
 	if door.locked and door.design in keys:
 		door.unlock()
@@ -812,7 +880,7 @@ func _hold_door(delta: float) -> void:
 	if global_position.distance_to(_door.global_position) > DOOR_LET_GO_DISTANCE:
 		_let_go_of_door()
 		return
-	if _door.locked:
+	if _door.is_stuck():
 		_door.rattle(_is_sneaking())  # Keeps rattling for as long as the handle is held.
 		if not Input.is_action_pressed("interact"):
 			_door = null
@@ -962,16 +1030,20 @@ func _update_peek() -> void:
 	for action in ["peek", "interact", "move_back", "jump"]:
 		leave = leave or Input.is_action_just_pressed(action)
 	if leave:
-		_peek_tween.kill()
-		_peek_door = null
-		_hud.show_keyhole(false)
-		_hands.visible = true
-		equipment.visible = true
-		_camera.make_current()
-		state = State.WALK
+		_stop_peeking()
 	elif _peek_ready:
 		_peek_camera.global_basis = _peek_basis \
 				* Basis.from_euler(Vector3(_peek_look.y, _peek_look.x, 0.0))
+
+
+func _stop_peeking() -> void:
+	_peek_tween.kill()
+	_peek_door = null
+	_hud.show_keyhole(false)
+	_hands.visible = true
+	equipment.visible = true
+	_camera.make_current()
+	state = State.WALK
 
 
 # --- On-screen hints ---------------------------------------------------------
@@ -982,8 +1054,8 @@ func _update_prompt() -> void:
 	var icon := HandIcon.Kind.NONE
 	var lines: Array[String] = []
 	if state == State.WALK and not pistol.aiming:
-		if _door_grabbed:
-			pass  # Nothing may block the view through the gap.
+		if _door_grabbed or _planks:
+			pass  # Nothing may block the view of what the hands do.
 		elif Door.from_collider(_focus) or _focus is Ladder:
 			icon = HandIcon.Kind.USE
 		elif _focus is Interactable:

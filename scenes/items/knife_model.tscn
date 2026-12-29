@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="blade"]
+albedo_color = Color(0.68, 0.7, 0.72, 1)
+metallic = 0.5
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="grip"]
+albedo_color = Color(0.17, 0.1, 0.06, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.6, 0.47, 0.24, 1)
+metallic = 0.5
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="blade_mesh"]
+material = SubResource("blade")
+size = Vector3(0.006, 0.034, 0.13)
+
+[sub_resource type="PrismMesh" id="tip"]
+material = SubResource("blade")
+left_to_right = 1.0
+size = Vector3(0.034, 0.05, 0.006)
+
+[sub_resource type="BoxMesh" id="guard"]
+material = SubResource("brass")
+size = Vector3(0.018, 0.056, 0.012)
+
+[sub_resource type="BoxMesh" id="handle"]
+material = SubResource("grip")
+size = Vector3(0.022, 0.032, 0.1)
+
+[sub_resource type="BoxMesh" id="rivet"]
+material = SubResource("brass")
+size = Vector3(0.024, 0.008, 0.008)
+
+[node name="KnifeModel" type="Node3D"]
+editor_description = "The origin is the guard. The blade points to -Z."
+
+[node name="Blade" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.07)
+mesh = SubResource("blade_mesh")
+
+[node name="Tip" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 0, -1, 1, 0, 0, 0, -1, 0, 0, 0, -0.16)
+mesh = SubResource("tip")
+
+[node name="Guard" type="MeshInstance3D" parent="."]
+mesh = SubResource("guard")
+
+[node name="Handle" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.056)
+mesh = SubResource("handle")
+
+[node name="RivetA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.035)
+mesh = SubResource("rivet")
+
+[node name="RivetB" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.08)
+mesh = SubResource("rivet")

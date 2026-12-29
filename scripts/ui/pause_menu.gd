@@ -1,7 +1,8 @@
 class_name PauseMenu
 extends Control
 ## The menu on the Esc key: resume, settings, main menu. It looks like the Tab menu and is drawn
-## the same way. hud.gd passes the input on, with positions in big pixels.
+## the same way. hud.gd passes the input on, with positions in big pixels. The main menu uses its
+## settings, too.
 
 signal closed
 signal reset_requested
@@ -49,7 +50,7 @@ var save_path := ""  ## Shown under Advanced.
 var _main: Array[Row] = [Row.new("Resume", Kind.BUTTON, &"resume"), Row.new("Settings", Kind.BUTTON, &"settings"),
 		Row.new("Main menu", Kind.BUTTON, &"quit")]
 var _tabs: Array = [
-	[Row.new("Graphic Content Filter", Kind.SWITCH, &"hide_blood"), Row.new("Shadows", Kind.SWITCH, &"shadows"),
+	[Row.new("Fullscreen", Kind.SWITCH, &"fullscreen"), Row.new("Graphic Content Filter", Kind.SWITCH, &"hide_blood"), Row.new("Shadows", Kind.SWITCH, &"shadows"),
 		Row.new("Pixel filter", Kind.SWITCH, &"pixel_filter"),
 		Row.new("Pixel filter strength", Kind.CHOICE, &"pixel_strength", ["Very low", "Low", "Normal", "High"] as Array[String]),
 		Row.new("Colorblindness", Kind.DROPDOWN, &"vision",
@@ -59,6 +60,7 @@ var _tabs: Array = [
 	[Row.new("Reset run", Kind.BUTTON, &"reset"), Row.new("View file path of the saved run", Kind.BUTTON, &"path")],
 ]
 var _folder := Row.new("Open its folder", Kind.BUTTON, &"folder")  ## Joins the last tab with the path.
+var _only_settings := false  ## There is no run that could be resumed or reset.
 var _shows_path := false
 var _drop_open := false
 var _drop_choice := 0
@@ -95,6 +97,15 @@ func open() -> void:
 	Sounds.play_flat(&"cloth", 0.25, 1.1)
 
 
+## For the main menu.
+func open_settings() -> void:
+	_only_settings = true
+	open()
+	page = Page.SETTINGS
+	_wide = 1.0
+	_show_tab(0)
+
+
 func close() -> void:
 	if is_open:
 		is_open = false
@@ -105,7 +116,9 @@ func close() -> void:
 func rows() -> Array:
 	if page == Page.MAIN:
 		return _main
-	return _tabs[tab] + [_folder] if tab == 2 and _shows_path else _tabs[tab]
+	if tab != 2:
+		return _tabs[tab]
+	return _tabs[tab].slice(1 if _only_settings else 0) + ([_folder] if _shows_path else [])
 
 
 # --- Input -------------------------------------------------------------------
@@ -144,7 +157,7 @@ func _step(event: InputEvent) -> void:
 	if down != 0:
 		if _drop_open:
 			_drop_choice = posmod(_drop_choice + down, _chosen().choices.size())
-			Sounds.play_flat(&"blip", 0.4, 1.4)
+			Sounds.play_flat(&"ui_click", 0.4, 1.4)
 		else:
 			_choose(posmod(row + down, rows().size()))
 	elif across != 0 and not _drop_open:
@@ -154,7 +167,7 @@ func _step(event: InputEvent) -> void:
 func _go_back() -> void:
 	if _drop_open:
 		_drop_open = false
-	elif page == Page.SETTINGS:
+	elif page == Page.SETTINGS and not _only_settings:
 		page = Page.MAIN
 		row = 1
 		Sounds.play_flat(&"cloth", 0.2, 1.3)
@@ -169,7 +182,7 @@ func _hover() -> void:
 		var choice := _choice_at(_cursor)
 		if choice >= 0 and choice != _drop_choice:
 			_drop_choice = choice
-			Sounds.play_flat(&"blip", 0.4, 1.4)
+			Sounds.play_flat(&"ui_click", 0.4, 1.4)
 	else:
 		var under := _row_at(_cursor)
 		if under >= 0:
@@ -212,7 +225,7 @@ func _choose(new_row: int) -> void:
 	if new_row != row:
 		row = new_row
 		_sure = 0.0
-		Sounds.play_flat(&"blip", 0.4, 1.4)
+		Sounds.play_flat(&"ui_click", 0.4, 1.4)
 
 
 func _show_tab(new_tab: int) -> void:
@@ -239,12 +252,12 @@ func _press() -> void:
 				_change(chosen, _drop_choice)
 			else:
 				_drop_choice = Settings.get(chosen.setting)
-				Sounds.play_flat(&"click", 0.4)
+				Sounds.play_flat(&"ui_click", 0.4)
 			_drop_open = not _drop_open
 
 
 func _press_button(action: StringName) -> void:
-	Sounds.play_flat(&"click", 0.5)
+	Sounds.play_flat(&"ui_click", 0.5)
 	match action:
 		&"resume":
 			close()
@@ -256,7 +269,7 @@ func _press_button(action: StringName) -> void:
 		&"path":
 			_shows_path = not _shows_path
 		&"folder":
-			OS.shell_show_in_file_manager(ProjectSettings.globalize_path(RunSave.FILE))
+			OS.shell_show_in_file_manager(ProjectSettings.globalize_path(RunSave.file_of(RunSave.slot)))
 		&"reset":
 			if _sure > 0.0:
 				reset_requested.emit()
@@ -285,7 +298,7 @@ func _drag_slider() -> void:
 func _change(which: Row, value: Variant) -> void:
 	if value != Settings.get(which.setting):
 		Settings.change(which.setting, value)
-		Sounds.play_flat(&"blip", 0.5, 1.1)
+		Sounds.play_flat(&"ui_click", 0.5, 1.1)
 
 
 # --- Layout ------------------------------------------------------------------
@@ -361,8 +374,6 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var panel := _panel()
-	if page == Page.MAIN and _wide < 0.5:
-		_draw_title()
 	draw_rect(panel, BACK)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 1)), Color(INK, 0.5))
 	_draw_hints()
@@ -381,14 +392,6 @@ func _draw() -> void:
 		_draw_path(panel)
 	if _drop_open:
 		_draw_drop()
-
-
-## The name of the game would go here. For now it says what is going on, in large letters.
-func _draw_title() -> void:
-	var at := Vector2(12.0 - roundf((1.0 - ease(_shown, 0.3)) * 100.0), roundf(size.y * 0.5) - 14.0)
-	for letter in 6:
-		PixelText.draw_glyph(self, "PAUSED"[letter], at + Vector2(letter * 13.0, 0.0), 3.0, INK)
-	draw_rect(Rect2(at + Vector2(0, 20), Vector2(roundf(74.0 * ease(_shown, 0.4)), 1)), Palette.highlight)
 
 
 func _draw_tabs(panel: Rect2) -> void:

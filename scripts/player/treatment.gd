@@ -112,7 +112,7 @@ func _wrap_up() -> void:
 	# The arm gives way a little with every turn, and jerks when the end is pulled tight.
 	_arm.rotation.x += sin(turn) * 0.05 * (1.0 - away)
 	_arm.position += Vector3(0.02, 0.015, 0.0) * sin(tug * PI)
-	_sound_at([WRAP_START, 1.3, 2.0, 2.7], &"cloth", 0.1)
+	_sound_at([WRAP_START, 1.3, 2.0, 2.7], &"bandage", 0.2)
 	if _played == 4 and _time > WRAP_END + 0.05:
 		_played += 1
 		Sounds.play(&"rip", global_position, 0.15)
@@ -144,6 +144,9 @@ func _inject() -> void:
 	_arm.position.y -= flinch * 0.018
 	_arm.rotation.z -= flinch * 0.05
 	_sound_at([STICK], &"inject", 0.1)
+	if _played == 1 and _time > PUSH_END + 0.3:
+		_played += 1
+		Sounds.play(&"ouch", global_position, 0.25)
 
 
 func _sound_at(times: Array, sound: StringName, loudness: float) -> void:

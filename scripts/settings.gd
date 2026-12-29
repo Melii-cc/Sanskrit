@@ -8,13 +8,14 @@ enum Vision { NORMAL, PROTANOPIA, DEUTERANOPIA, TRITANOPIA, ACHROMATOPSIA }
 
 const FILE := "user://settings.cfg"
 const SECTION := "settings"
-const NAMES: Array[StringName] = [&"hide_blood", &"shadows", &"pixel_filter", &"pixel_strength", &"vision",
+const NAMES: Array[StringName] = [&"fullscreen", &"hide_blood", &"shadows", &"pixel_filter", &"pixel_strength", &"vision",
 		&"volume", &"music", &"ambience", &"effects"]
 const PIXEL_SIZES: Array[float] = [1.0, 2.0, 3.0, 13.0]  ## By strength, see ps2_filter.gdshader.
 const LEVELS: Array[int] = [40, 24, 16, 7]
 const BUSES := {&"volume": &"Master", &"music": &"Music", &"ambience": &"Ambience", &"effects": &"SFX"}
 const HAD_SHADOW := &"had_shadow"  ## Marks lights whose shadow has been turned off here.
 
+var fullscreen := false
 var hide_blood := false
 var shadows := true
 var pixel_filter := true
@@ -55,6 +56,7 @@ func change(setting: StringName, value: Variant) -> void:
 
 func _apply() -> void:
 	Palette.use(vision)
+	_fill_screen()
 	RenderingServer.global_shader_parameter_set(&"color_vision", int(vision))
 	for setting: StringName in BUSES:
 		var bus := AudioServer.get_bus_index(BUSES[setting])
@@ -64,6 +66,13 @@ func _apply() -> void:
 	get_tree().set_group(Ketchup.GROUP, &"visible", not hide_blood)
 	for light: Light3D in get_tree().root.find_children("*", "Light3D", true, false):
 		_shade(light)
+
+
+func _fill_screen() -> void:
+	var window := get_window()
+	var is_full := window.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+	if fullscreen != is_full:
+		window.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
 
 
 func _meet(node: Node) -> void:

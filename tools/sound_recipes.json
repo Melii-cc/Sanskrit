@@ -1,0 +1,24 @@
+{
+	"walk in house.mp3": {"name": "step_house", "keep": 12, "gap": 0.35, "rise": 7, "longest": 0.42},
+	"walk on dirt gravel etc..mp3": {"name": "step_dirt", "keep": 12, "gap": 0.35, "rise": 7, "longest": 0.45},
+	"monster footsteps.mp3": {"name": "monster_step", "gap": 0.35, "floor": 40},
+	"eating person.mp3": {"name": "eat", "keep": 10, "gap": 0.45, "rise": 7, "longest": 0.9},
+	"bandage.mp3": {"name": "bandage", "mode": "parts", "keep": 8, "loudness": -18},
+	"door fast open.mp3": [
+		{"name": "door_open", "mode": "single", "floor": 45},
+		{"name": "door_creak", "mode": "loop", "out": "assets/loops", "from": 0.08, "to": 1.15, "flatten": 0.12, "blend": 0.25, "floor": 60}
+	],
+	"door fast close.mp3": {"name": "door_slam", "mode": "single", "floor": 50},
+	"unlock door with key.mp3": {"name": "door_unlock", "mode": "single", "from": 0.72, "to": 1.95, "floor": 30},
+	"the sound after the syringe. i think its like an ouch.mp3": {"name": "ouch", "mode": "single", "floor": 45},
+	"player hit.mp3": {"name": "player_hit", "mode": "single", "floor": 45},
+	"click in menu.mp3": [
+		{"name": "ui_click", "mode": "single", "floor": 40},
+		{"name": "talk", "mode": "single", "floor": 40, "longest": 0.075, "fade_out": 0.03}
+	],
+	"random sound to play when inside.mp3": {"name": "inside_a", "mode": "single", "floor": 50},
+	"random sound to play when inside2.mp3": {"name": "inside_b", "mode": "single", "floor": 50},
+	"random sound to play when inside3.mp3": {"name": "inside_c", "mode": "single", "from": 2.4, "floor": 55},
+	"random sound to play when inside rare.mp3": {"name": "inside_rare", "mode": "single", "floor": 50},
+	"outside ambience.mp3": {"name": "outside", "mode": "loop", "out": "assets/loops", "blend": 2.0, "loudness": -20}
+}

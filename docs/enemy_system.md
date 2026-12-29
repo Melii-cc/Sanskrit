@@ -18,14 +18,15 @@ him, a warning shows up in Godot's debugger.
 | --- | --- |
 | Floors and walls | Anything solid with collision on **layer 1**: CSG shapes with "Use Collision", StaticBody3D, GridMap |
 | Doors | `scenes/world/door.tscn` in a hole 1.1 m wide and 2.1 m high. The door's origin is the hinge, 5 cm inside of the hole |
+| Boards in front of a door | `scenes/world/planks.tscn`, with its origin in the middle of the door on the floor and +Z towards the player. It finds the door by itself. A wrench takes them off |
+| Ground outside | Put it in the group `dirt`. That changes the sound of footsteps, and what is below it counts as underground |
 | Lockers | `scenes/world/locker.tscn`, with 1.5 m of free floor in front |
 | Stairs | `scenes/world/stairs.tscn`. The origin is the bottom edge and they climb towards -Z. Set `length`, `width` and `height` in the inspector |
 | Ladders | `scenes/world/ladder.tscn`. The origin is the bottom, climbers are on the +Z side and get off at -Z. Set `height`. Leave a hole of 1.3 x 1.3 m in a ceiling above, from 0.1 m behind the ladder forwards |
 | Windows | `scenes/world/window.tscn`, or any body in the group `see_through`. He sees through these |
 | Things to walk around | Put anything without collision, such as a campfire, in the group `walk_around` |
 
-- He needs 0.75 m of width and 1.9 m of height to get through upright. From 1.0 m of height on, he crawls on all fours,
-  at half his speed. He does that where there is no other way, or where it saves him a long detour.
+- He needs 0.75 m of width and 1.9 m of height to get through. Anything lower is a safe place for the player.
 - An open door that leaves no way around it is no obstacle: he steps back and shoves it shut.
 - Surfaces smaller than 8 square metres count as furniture and get no tiles.
 - Stairs that take up part of a tile split it: the stairs get one part, the floor the other.
@@ -33,7 +34,7 @@ him, a warning shows up in Godot's debugger.
 - He climbs ladders very slowly, so he only takes them if the way around is much longer. He hits whoever is on the
   same ladder.
 - The longer he stays on one floor, the more he wants to look at the others.
-- Rooms behind locked doors are grey until the door is unlocked, unless he can crawl in.
+- Rooms behind locked doors are grey until the door is unlocked. The same goes for doors with boards in front.
 - When he loses the player, he looks into the lockers right around the last place he saw them, whatever the percentages say.
 
 ## Settings
@@ -52,7 +53,8 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 | --- | --- |
 | Percentages: gain, fading, noise | `scripts/enemy/patrol_grid.gd` |
 | Hit: distance, `STRIKE_COOLDOWN`, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
-| Crawling: `CRAWL_PACE`, and when it is worth it: `DETOUR` | `scripts/enemy/stalker.gd`, `scripts/world/walkable.gd` |
+| Being stabbed: `STAB_TIME` (4 s, all in all) | `scripts/enemy/stalker.gd` |
+| When he shoves an open door shut instead of walking around: `DETOUR` | `scripts/world/walkable.gd` |
 | Being shot: `FALL_TIME`, `DOWN_TIME` (6 s on the floor), `RISE_TIME` | `scripts/enemy/stalker.gd` |
 | Doors: `HEARD_FROM` (4 tiles) | `scripts/world/door.gd` |
 | Hearing: `HEARING` (3 tiles), `LOCKER_HEARING` (2 tiles), `LOUD` and `EARSHOT` for loud sounds | `scripts/enemy/stalker.gd` |

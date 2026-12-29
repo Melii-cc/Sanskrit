@@ -38,12 +38,13 @@
 [ext_resource type="Script" path="res://scripts/ui/inventory_menu.gd" id="26"]
 [ext_resource type="Script" path="res://scripts/ui/model_view.gd" id="27"]
 [ext_resource type="Script" path="res://scripts/ui/book_view.gd" id="28"]
-[ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="29"]
+[ext_resource type="Script" path="res://scripts/player/surroundings.gd" id="29"]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="30"]
 [ext_resource type="Shader" path="res://shaders/menu_backdrop.gdshader" id="31"]
 [ext_resource type="PackedScene" path="res://scenes/player/worn_hat.tscn" id="32"]
 [ext_resource type="Script" path="res://scripts/run_save.gd" id="33"]
+[ext_resource type="PackedScene" path="res://scenes/player/knife_arm.tscn" id="34"]
 
 [sub_resource type="ShaderMaterial" id="backdrop"]
 resource_local_to_scene = true
@@ -222,6 +223,8 @@ spot_angle_attenuation = 1.6
 
 [node name="WornHat" parent="Head/Camera" instance=ExtResource("32")]
 
+[node name="KnifeArm" parent="Head/Camera" instance=ExtResource("34")]
+
 [node name="PeekCamera" type="Camera3D" parent="."]
 top_level = true
 near = 0.03
@@ -243,6 +246,9 @@ script = ExtResource("19")
 
 [node name="RunSave" type="Node" parent="."]
 script = ExtResource("33")
+
+[node name="Surroundings" type="Node" parent="."]
+script = ExtResource("29")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 process_mode = 3
@@ -416,16 +422,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("28")
-
-[node name="Map" type="Control" parent="HUD/Screen/Menu"]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("29")
 
 [node name="Pointer" type="Control" parent="HUD/Screen/Menu"]
 anchors_preset = 15

@@ -13,7 +13,10 @@ const BODY_LAYERS := 2 | 16  ## The player and the enemy.
 const WIDE := 65.0  ## Degrees from which there is room to walk through.
 const KEYHOLE := Vector3(0.9, 0.95, 0.0)
 const HANDLE := Vector3(0.9, 1.06, 0.0)
-const CREAK_EVERY := 11.0  ## Degrees between creaks while moved by hand.
+const CREAK_EVERY := 11.0  ## Degrees between the moments a door moved by hand can be heard by the enemy.
+const CREAK_SPEED := 170.0  ## Degrees per second at which its hinges creak the loudest and highest.
+const CREAK_LOUDNESS := 0.5
+const SLAM_SPEED := 100.0  ## Doors that shut faster than this slam.
 
 @export var locked := false
 ## Which key opens this door. Any number of doors can share one design.
@@ -28,6 +31,7 @@ const CREAK_EVERY := 11.0  ## Degrees between creaks while moved by hand.
 @export var hand_speed := 42.0
 
 var angle := 0.0
+var barred := false  ## Set by the planks in front of it.
 
 var _target := 0.0
 var _speed := 0.0
@@ -37,6 +41,10 @@ var _hold_side := 1.0
 var _latched := false  ## Just shut by hand; the push must be released before it reopens.
 var _creak := 0.0
 var _rattle: Tween
+var _hinge: AudioStreamPlayer3D  ## Creaks for as long as the door moves.
+var _hinge_pitch := 1.0
+var _swing := 0.0  ## How fast it moves right now, in degrees per second.
+var _last_angle := 0.0
 
 @onready var _panel: AnimatableBody3D = $Panel
 @onready var _shape: CollisionShape3D = $Panel/Collision
@@ -47,11 +55,18 @@ func _ready() -> void:
 	_show_design()
 	set_physics_process(not Engine.is_editor_hint())
 	add_to_group(&"doors")
+	if not Engine.is_editor_hint():
+		_oil_hinge()
 
 
 ## Returns the door a physics collider belongs to, or null.
 static func from_collider(collider: Object) -> Door:
 	return (collider as Node).get_parent() as Door if collider is Node else null
+
+
+## Neither side can open it: it is locked, or something is nailed across it.
+func is_stuck() -> bool:
+	return locked or barred
 
 
 func is_closed() -> bool:
@@ -62,9 +77,13 @@ func toggle(from: Vector3, quietly := false) -> void:
 	_by_player = true
 	_speed = swing_speed * (0.5 if quietly else 1.0)
 	_loudness = 0.2 if quietly else 0.55
-	_target = OPEN_ANGLE * _side_of(from) if is_closed() else 0.0
+	if is_closed():
+		_target = OPEN_ANGLE * _side_of(from)
+		Sounds.play(&"door_open", handle_point(from), _loudness * 0.8, true, HEARD_FROM)
+	else:
+		_target = 0.0
+		Sounds.make_noise(handle_point(from), _loudness * 0.8, HEARD_FROM)
 	_turn_handle()
-	Sounds.play(&"creak", handle_point(from), _loudness * 0.8, true, HEARD_FROM)
 
 
 func is_wide_open() -> bool:
@@ -91,7 +110,7 @@ func push_open(from: Vector3) -> void:
 	_loudness = 0.55
 	_target = way
 	_turn_handle()
-	Sounds.play(&"creak", handle_point(from), 0.45, false)
+	Sounds.play(&"door_open", handle_point(from), 0.45, false)
 
 
 ## The enemy shoves the door shut, because it stands in his way.
@@ -113,12 +132,13 @@ func restore(is_locked: bool, at_angle: float) -> void:
 	locked = is_locked
 	_set_angle(at_angle)
 	_target = at_angle
+	_last_angle = at_angle
 
 
 func unlock() -> void:
 	locked = false
 	unlocked.emit()
-	Sounds.play(&"unlock", to_global(KEYHOLE), 0.3)
+	Sounds.play(&"door_unlock", to_global(KEYHOLE), 0.3)
 	_turn_handle()
 
 
@@ -148,7 +168,7 @@ func push(amount: float, quietly: bool, delta: float) -> void:
 	_creak += absf(next - angle)
 	if _creak >= CREAK_EVERY:
 		_creak = 0.0
-		Sounds.play(&"creak_short", to_global(HANDLE), 0.07 if quietly else 0.16)
+		Sounds.make_noise(to_global(HANDLE), 0.07 if quietly else 0.16)
 	_set_angle(next)
 	_target = next
 	if is_zero_approx(next):
@@ -203,16 +223,44 @@ func keyhole_view(from: Vector3, far_side: bool) -> Transform3D:
 # --- Internals ---------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	_creak_along(delta)
 	if is_equal_approx(angle, _target):
 		return
 	var next := move_toward(angle, _target, _speed * delta)
 	# Stop against a body, but never trap one that is already touching the panel.
 	if _touches_someone(next) and not _touches_someone(angle):
 		_target = angle
+		Sounds.play(&"shut", to_global(HANDLE), 0.15, _by_player)
 		return
 	_set_angle(next)
 	if is_zero_approx(angle):
-		Sounds.play(&"shut", to_global(HANDLE), _loudness, _by_player, HEARD_FROM)
+		var sound := &"door_slam" if _speed > SLAM_SPEED else &"latch"
+		Sounds.play(sound, to_global(HANDLE), _loudness, _by_player, HEARD_FROM)
+
+
+func _oil_hinge() -> void:
+	_hinge = AudioStreamPlayer3D.new()
+	_hinge.stream = Sounds.loop_stream(&"door_creak")
+	_hinge.bus = &"SFX"
+	_hinge.unit_size = 5.0
+	_hinge.position = Vector3(0.1, 1.2, 0.0)
+	_hinge_pitch = randf_range(0.85, 1.15)
+	add_child(_hinge)
+
+
+## The faster it moves, the louder and higher it creaks. It falls silent as soon as it stands still.
+func _creak_along(delta: float) -> void:
+	_swing = lerpf(_swing, absf(angle - _last_angle) / delta, minf(delta * 14.0, 1.0))
+	_last_angle = angle
+	if _swing < 1.0:
+		if _hinge.playing:
+			_hinge.stop()
+		return
+	var share := clampf(_swing / CREAK_SPEED, 0.0, 1.0)
+	_hinge.volume_db = Sounds.VOLUME_DB + linear_to_db(CREAK_LOUDNESS * sqrt(share))
+	_hinge.pitch_scale = _hinge_pitch * lerpf(0.62, 1.25, share)
+	if not _hinge.playing:
+		_hinge.play(randf() * _hinge.stream.get_length())
 
 
 func _set_angle(value: float) -> void:

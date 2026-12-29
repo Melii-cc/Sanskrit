@@ -175,7 +175,7 @@ func die() -> void:
 	fall.tween_callback(func() -> void:
 		Ketchup.puddle(self, middle, 0.75)
 		Ketchup.burst(self, middle + Vector3.UP * 0.2, 24)
-		Sounds.play(&"step", middle, 0.8, false))
+		Sounds.play(&"step_dirt", middle, 0.8, false))
 	for part: Array in _parts:
 		create_tween().tween_property(part[0], "rotation:x", randf_range(-0.2, 0.2), 0.5)
 

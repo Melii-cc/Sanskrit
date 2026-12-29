@@ -42,21 +42,19 @@ const STRIKE_TIME := 0.8
 const STRIKE_COOLDOWN := 1.2  ## Seconds after a hit before he can raise his arm again,
 const LOCKER_COOLDOWN := 3.0  ## or after dragging someone out of a locker, who can't run right away.
 const LUNGE_DISTANCE := 0.9  ## He keeps coming this close while raising his arm.
-const SLOW_TIME := 3.0  ## After a hit he is slowed for this long,
-const SLOW_PACE := 0.3  ## to this share of his speed.
+const SLOW_TIME := 4.2  ## After a hit he is slowed for this long,
+const SLOW_PACE := 0.1  ## to this share of his speed.
 const SLASH_START := 0.27  ## The arm comes down between these two moments of a strike,
 const SLASH_END := 0.38
 const RECOVER_START := 0.5  ## and then he straightens up again.
 const CENSOR_RADIUS := 0.25  ## Size of the mosaic over his head.
-const EYES := Vector3(0.0, 1.76, -0.12)  ## Where he sees from, however he bends,
-const LOW_EYES := Vector3(0.0, 0.93, -0.25)  ## unless he crawls.
-const HEIGHT := 1.9
-const LOW_HEIGHT := 1.0
-const CRAWL_PACE := 0.5  ## Share of his speed that is left while crawling.
-const STAND_UP_TIME := 0.25  ## Seconds of enough room before he gets up from that.
-const FALL_TIME := 0.5  ## Seconds until he is on the floor after a shot,
-const DOWN_TIME := 6.0  ## until he starts to get up,
+const EYES := Vector3(0.0, 1.76, -0.12)  ## Where he sees from, however he bends.
+const FALL_TIME := 0.5  ## Seconds until he is on the floor after a shot or a stab,
+const DOWN_TIME := 6.0  ## until he starts to get up after a shot,
 const RISE_TIME := 1.8  ## and that he needs for it.
+const STAB_TIME := 4.0  ## Seconds that a knife stops him for, all in all.
+const KNIFE := preload("res://scenes/items/knife_model.tscn")
+const KNIFE_PLACE := Vector3(0.05, 1.28, -0.2)  ## Where it sticks in him.
 const BODY_LAYER := 16
 const DOOR_PATIENCE := 3.0  ## Seconds he tries to shove an open door out of his way,
 const DOOR_ROOM := 1.45  ## from this far away from its hinge.
@@ -131,9 +129,8 @@ var _ladder: Ladder  ## The one he is on.
 var _climb: Array[Vector3] = []  ## The points he still has to pass on it.
 var _climbed := 0.0
 var _swipe := 0.0
-var _crouch := 0.0  ## 0 upright, 1 on all fours.
-var _is_low := false  ## Something above him keeps him from standing.
-var _room_time := INF  ## Seconds since there was too little room.
+var _down_time := DOWN_TIME  ## When he starts to get up this time.
+var _knife: Node3D  ## Sticks in him until he is up again.
 var _door_to_shut: Door
 var _door_wait := 0.0
 var _has_lost_them := false  ## Was right behind the player a moment ago.
@@ -164,8 +161,6 @@ var _walkable: Walkable
 var _grid: PatrolGrid
 
 @onready var _model: Node3D = $Model
-@onready var _collision: CollisionShape3D = $Collision
-@onready var _body: CapsuleShape3D = _collision.shape
 @onready var _head: Node3D = $Model/Head
 @onready var _smear: Node3D = $Model/Head/Ketchup
 @onready var _limbs: Array[Node3D] = [$Model/LegLeft, $Model/LegRight, $Model/ArmRight, $Model/ArmLeft]
@@ -223,7 +218,6 @@ func _physics_process(delta: float) -> void:
 		_lie(delta)
 		return
 	_watch(delta)
-	_look_up(delta)
 
 	if _ladder:
 		_climb_on(delta)
@@ -255,6 +249,9 @@ func _enter(new_state: State) -> void:
 		_prey.let_go()
 	if state == State.STUNNED:
 		collision_layer = BODY_LAYER
+		if _knife:
+			_knife.queue_free()
+			_knife = null
 	state = new_state
 	_door_to_shut = null
 	_pause = 0.0
@@ -508,12 +505,18 @@ func _strike(delta: float) -> void:
 		Sounds.play(&"whoosh", global_position, 0.8, false)
 		if sees_player and _is_within(STRIKE_REACH):
 			_cooldown = LOCKER_COOLDOWN if _player.hiding_place() else STRIKE_COOLDOWN
-			_player.be_hit()
-			_slow = SLOW_TIME
+			_land_hit()
 	elif not _has_struck and not _is_within(LUNGE_DISTANCE):
 		_follow_path(chase_speed, delta)
 	elif _timer >= STRIKE_TIME:
 		_enter(State.CHASE)
+
+
+## Costs the player health and him his speed, unless they have a knife.
+func _land_hit() -> void:
+	if not _player.fight_back(self):
+		_player.be_hit()
+		_slow = SLOW_TIME
 
 
 # --- Staring through windows -------------------------------------------------
@@ -595,7 +598,7 @@ func _feed(delta: float) -> void:
 		Sounds.play(&"bite", global_position, 0.9, false)
 	elif _prey.fate == Talker.Fate.DEAD and _timer > FEAST_TIME + _bites * BITE_GAP:
 		_bites += 1
-		Sounds.play(&"munch", global_position, 0.7, false)
+		Sounds.play(&"eat", global_position, 0.7, false)
 		if not _prey.lose_part():
 			_full_at = _timer
 
@@ -658,7 +661,7 @@ func _can_see_player() -> bool:
 
 
 func _eyes() -> Vector3:
-	return to_global(EYES.lerp(LOW_EYES, _crouch))
+	return to_global(EYES)
 
 
 ## Whether nothing blocks the view. Windows don't, but he remembers them.
@@ -764,7 +767,7 @@ func _follow_path(speed: float, delta: float) -> bool:
 	var way := _flat(path[_step] - global_position).normalized()
 	# Slows down in turns instead of sliding sideways.
 	var facing := maxf(way.dot(_flat(-global_basis.z)), 0.0)
-	var pace := speed * facing * (SLOW_PACE if _slow > 0.0 else 1.0) * lerpf(1.0, CRAWL_PACE, _crouch)
+	var pace := speed * facing * (SLOW_PACE if _slow > 0.0 else 1.0)
 	velocity.x = way.x * pace
 	velocity.z = way.z * pace
 
@@ -792,9 +795,8 @@ func _climb_on(delta: float) -> void:
 		if _cooldown == 0.0:
 			_cooldown = STRIKE_COOLDOWN
 			_swipe = 0.5
-			_slow = SLOW_TIME
 			Sounds.play(&"whoosh", global_position, 0.8, false)
-			_player.be_hit()
+			_land_hit()
 		return
 	var way := _climb[0] - global_position
 	var is_climbing := absf(way.y) > 0.05
@@ -810,39 +812,6 @@ func _climb_on(delta: float) -> void:
 		if _climb.is_empty():
 			_ladder = null
 			_go_to(_goal)
-
-
-## Goes down on all fours where there is no room to stand, a little before he gets there.
-func _look_up(delta: float) -> void:
-	var ahead := -global_basis.z
-	if _step > 0 and _step < path.size():
-		# Along the path, not towards its next point. He may just have passed that.
-		var slope := path[_step] - path[_step - 1]
-		if _flat(slope).length() > 0.01:
-			ahead = slope / _flat(slope).length()
-			ahead.y = clampf(ahead.y, -1.0, 1.0)
-	_room_time += delta
-	if not _ladder:
-		for offset: Vector3 in [Vector3.ZERO, ahead * 0.35, ahead * 0.7, ahead * -0.5,
-				Vector3(0.33, 0.0, 0.0), Vector3(-0.33, 0.0, 0.0), Vector3(0.0, 0.0, 0.33), Vector3(0.0, 0.0, -0.33)]:
-			if _is_under_something(global_position + offset):
-				_room_time = 0.0
-				break
-	_is_low = _room_time < STAND_UP_TIME and not _ladder
-	_crouch = move_toward(_crouch, 1.0 if _is_low else 0.0, delta * 3.0)
-	_body.height = LOW_HEIGHT if _is_low else HEIGHT
-	_collision.position.y = _body.height * 0.5
-
-
-## Whether a ceiling is too low to stand at this spot.
-func _is_under_something(feet: Vector3) -> bool:
-	for side: float in [-0.2, 0.0, 0.2]:
-		var from := feet + global_basis.x * side + Vector3.UP * 0.5
-		var query := PhysicsRayQueryParameters3D.create(from, feet + global_basis.x * side + Vector3.UP * HEIGHT, 1, [get_rid()])
-		query.hit_back_faces = false  # From inside of a wall, there is nothing to see.
-		if get_world_3d().direct_space_state.intersect_ray(query):
-			return true
-	return false
 
 
 ## Opens a door that is in the way. Returns true while he has to wait for it.
@@ -903,13 +872,30 @@ func _shut_door() -> bool:
 	return true
 
 
-# --- Being shot --------------------------------------------------------------
+# --- Being shot and stabbed --------------------------------------------------
 
 ## One bullet knocks him over. [param from] is where the shooter stands and [param at] the wound.
 func be_shot(from: Vector3, at: Vector3) -> void:
 	Ketchup.burst(self, at, 30, 3.2)
+	_knock_down(from, DOWN_TIME)
+
+
+## The knife stays in him while he is down. [param from] is where the player stands.
+func be_stabbed(from: Vector3) -> void:
+	Ketchup.burst(self, _model.to_global(KNIFE_PLACE), 34, 2.6)
+	Sounds.play(&"bite", global_position, 0.7, false)
+	if state != State.STUNNED:
+		_knock_down(from, STAB_TIME - RISE_TIME)
+		_knife = KNIFE.instantiate()
+		_model.add_child(_knife)
+		# Up to the handle.
+		_knife.transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.25), KNIFE_PLACE)
+
+
+func _knock_down(from: Vector3, down_time: float) -> void:
 	if state == State.STUNNED:
 		return
+	_down_time = down_time
 	_ladder = null
 	_climb.clear()
 	_plan_fall(_flat(global_position - from).normalized())
@@ -957,9 +943,8 @@ func _lie(delta: float) -> void:
 	move_and_slide()
 	if was_falling and _timer >= FALL_TIME:
 		Sounds.play(&"shut", global_position, 0.7, false)
-	_look_up(delta)
 	_pose_fall(delta)
-	if _timer > DOWN_TIME + RISE_TIME:
+	if _timer > _down_time + RISE_TIME:
 		_enter(State.PATROL if ignores_player else State.INVESTIGATE)
 
 
@@ -970,14 +955,12 @@ func _animate(delta: float) -> void:
 	var before := floori(_walked)
 	_walked += speed * delta / 0.75
 	if floori(_walked) != before:
-		Sounds.play(&"step", global_position, 0.6 if speed > 2.0 else 0.4, false)
+		Sounds.play(&"monster_step", global_position, 0.6 if speed > 2.0 else 0.4, false)
 	var swing := sin(_walked * PI) * minf(speed * 0.35, 0.7)
 	if _ladder:
 		_pose_climb(delta)
 	elif state == State.FEED and _timer > 0.0:
 		_pose_feed(delta)
-	elif _is_low or _crouch > 0.6:
-		_pose_crawl(delta)
 	else:
 		for i in _limbs.size():
 			_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, swing if i % 2 == 0 else -swing, 0.2)
@@ -1024,35 +1007,11 @@ func _pose_strike(delta: float) -> void:
 		_limbs[1].rotation.x = lerpf(_limbs[1].rotation.x, -_side * (slash * 0.55 - rear * 0.2), speed)
 
 
-## On all fours, with his back flat and his face still up.
-func _pose_crawl(delta: float) -> void:
-	var speed := minf(delta * 9.0, 1.0)
-	var pull := sin(_walked * PI)
-	var slash := 0.0
-	if state == State.STRIKE:
-		slash = smoothstep(0.0, SLASH_START, _timer) * (1.0 - smoothstep(RECOVER_START, STRIKE_TIME, _timer))
-	_model.rotation = _model.rotation.lerp(Vector3(-1.2, 0.0, pull * 0.05), speed)
-	_model.position = _model.position.lerp(Vector3(0.0, 0.29 + absf(pull) * 0.03, 0.8), speed)
-	_head.rotation.x = lerpf(_head.rotation.x, 1.05, speed)
-	_head.rotation.z = lerpf(_head.rotation.z, pull * 0.2, speed)
-	for i in _limbs.size():
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var angle := 0.3 + side * pull * 0.3 if i < 2 else 1.95 + side * pull * 0.35
-		if i == (2 if _side > 0.0 else 3):
-			angle += slash * 0.9
-		_limbs[i].rotation.x = lerpf(_limbs[i].rotation.x, angle, speed)
-		_limbs[i].rotation.z = lerpf(_limbs[i].rotation.z, 0.0, speed)
-		_limbs[i].scale.y = lerpf(_limbs[i].scale.y, 1.0, speed)
-
-
 ## Topples over like a tree, twitches on the floor, and comes back up stiffly.
 func _pose_fall(delta: float) -> void:
-	if _is_low and _timer > DOWN_TIME:
-		_pose_crawl(delta)
-		return
 	var speed := minf(delta * 25.0, 1.0)
 	var fall := minf(_timer / FALL_TIME, 1.0)
-	var rise := clampf((_timer - DOWN_TIME) / RISE_TIME, 0.0, 1.0)
+	var rise := clampf((_timer - _down_time) / RISE_TIME, 0.0, 1.0)
 	# In three jerks.
 	rise = (floorf(rise * 3.0) + smoothstep(0.25, 0.8, fposmod(rise * 3.0, 1.0))) / 3.0 if rise < 1.0 else 1.0
 	var down := fall * fall * (1.0 - rise)

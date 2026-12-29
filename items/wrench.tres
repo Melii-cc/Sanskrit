@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemInfo" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_info.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+name = "Wrench"
+description = "Heavy, and the right size for big screws. Hold E at boards that are screwed to a door."
+kind = 3
+model = "res://scenes/items/wrench_model.tscn"
+tool = 1

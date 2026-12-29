@@ -46,11 +46,12 @@ The hat falls off and can be worn.
 | --- | --- |
 | `scenes/items/coins.tscn` | `amount` |
 | `scenes/items/book.tscn` | `title`, `description` and `pages`. Long pages are split up by themselves |
-| `scenes/items/map.tscn` | `title`, `description` and `picture`, which can be any image |
 | `scenes/items/bandage.tscn` | None. Heals one level |
 | `scenes/items/syringe.tscn` | None. Heals everything |
+| `scenes/items/wrench.tscn` | None. Holding E at boards takes out their screws |
+| `scenes/items/knife.tscn` | None. Stabs the enemy by itself when he would hit. Works once |
 
-The texts of bandages and syringes are in the folder `items`.
+The texts of bandages, syringes, wrench and knife are in the folder `items`.
 
 ## Menu
 
@@ -61,8 +62,27 @@ The texts of bandages and syringes are in the folder `items`.
 | E or click | Use, read or open. F looks at the 3D model |
 | Drag, wheel | Turn the model and zoom |
 | A, D or click | Turn the pages of a book |
-| M | Opens the map once it was picked up |
-| Esc | Leaves a talk or a menu. Anywhere else it opens Resume, Settings and Main menu, which saves and quits for now |
+| Esc | Leaves a talk or a menu. Anywhere else it opens Resume, Settings and Main menu, which saves first |
+
+## Main menu
+
+`scenes/ui/main_menu.tscn` is what the game starts with.
+
+| What | Where |
+| --- | --- |
+| Picture behind it | `assets/ui/menu_background.png`. Any other PNG with that name fits itself to the screen |
+| Version | Project settings, `application/config/version` |
+| Level of a new game | `first_level` on the MainMenu node |
+| Names in the credits | `ROLES` in `scripts/ui/credits.gd` |
+| Logos | `assets/ui/logo_1.png` to `logo_3.png` |
+| Loading screen | `scenes/ui/stage.tscn`. `Stage.go_to("res://...")` changes to any scene |
+
+## Sounds
+
+Several files of the same sound are called `name_01.wav`, `name_02.wav` and so on, in `assets/sounds`. A
+different one plays each time. New recordings are cut with `tools/slice_sounds.py`:
+`python tools/slice_sounds.py --recipes tools/sound_recipes.json <folder with the recordings>`.
+What the house does by itself inside is in `NOISES` in `scripts/player/surroundings.gd`.
 
 ## Saved run
 
@@ -72,7 +92,7 @@ After dying the player starts at the beginning, but keeps what they have. Settin
 starts all over. Things in a level are recognised by their node names, so renamed ones come back.
 
 Settings are in `scripts/settings.gd`, and the colours for colour blindness in `scripts/ui/palette.gd`.
-Music and wind are placeholders in `assets/loops`.
+The music in `assets/loops` is a placeholder.
 
 Using a bandage or syringe takes a few seconds without moving. A hit stops it and nothing is used up.
 

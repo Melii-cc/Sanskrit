@@ -16,6 +16,9 @@ const SUBTITLE_LIFT := 26.0  ## Keeps clear of the bars and messages at the very
 const FACE_ROOM := 13.0
 const MARGIN := 5.0
 const PADDING := 5.0
+const VOICE_PITCH := 0.62  ## Of the click that voices are made of, for a dialog with a voice of 1.
+const NARRATOR := 0.8  ## The voice of the yellow text.
+const NOTES: Array[float] = [0.0, 7.0, 3.0, 10.0, 5.0, 12.0, 2.0, 8.0, -2.0]  ## Half tones, by letter.
 const INK := Color(0.88, 0.85, 0.74)
 const BACK := Color(0.03, 0.025, 0.03, 0.94)
 
@@ -86,7 +89,7 @@ func press() -> void:
 		_letters = _length()
 		_wait = PRESS_DELAY
 	elif is_asking():
-		Sounds.play_flat(&"click", 0.5)
+		Sounds.play_flat(&"ui_click", 0.5)
 		var answer := _dialog.answers[choice]
 		_asked[answer] = true
 		if answer.then:
@@ -103,7 +106,7 @@ func press() -> void:
 func choose(step: int) -> void:
 	if is_asking():
 		choice = posmod(choice + step, _dialog.answers.size())
-		Sounds.play_flat(&"blip", 0.5, 1.5)
+		Sounds.play_flat(&"ui_click", 0.5, 1.5)
 
 
 func _begin(texts: Array[String], width: float) -> void:
@@ -158,13 +161,23 @@ func _process(delta: float) -> void:
 			_next_letter += LETTER_TIME * 5.0
 		elif letter == ",":
 			_next_letter += LETTER_TIME * 3.0
-		elif letter != " " and _letters % 2 == 1:
-			Sounds.play_flat(&"blip", 0.4, (_dialog.voice if _dialog else 0.8) * randf_range(0.94, 1.06))
+		else:
+			_speak(letter)
 	if not _dialog and _is_complete():
 		_read += delta
 		if _read > READING_TIME + READING_TIME_PER_LETTER * _length():
 			_turn_page()
 	queue_redraw()
+
+
+## Every letter has a note of its own, so that words sound as if they were babbled.
+func _speak(letter: String) -> void:
+	var code := letter.to_upper().unicode_at(0)
+	if letter == " " or letter.to_upper() not in PixelText.GLYPHS or letter in "'\"-()[]:<>_\\/":
+		return
+	var note := NOTES[code % NOTES.size()] + randf_range(-0.4, 0.4)
+	var voice := _dialog.voice if _dialog else NARRATOR
+	Sounds.play_flat(&"talk", 0.45 if _dialog else 0.25, voice * VOICE_PITCH * pow(2.0, note / 12.0))
 
 
 ## Breaks a text into lines that are at most [param width] dots wide.

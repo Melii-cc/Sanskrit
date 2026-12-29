@@ -1,0 +1,364 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu_background.png" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/credits.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo_1.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo_2.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo_3.png" id="6"]
+[ext_resource type="Shader" path="res://shaders/vhs.gdshader" id="7"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="8"]
+[ext_resource type="Shader" path="res://shaders/hud_filter.gdshader" id="9"]
+
+[sub_resource type="SystemFont" id="heavy"]
+font_names = PackedStringArray("Impact", "Haettenschweiler", "Anton", "Arial Narrow", "sans-serif")
+font_weight = 700
+font_stretch = 75
+
+[sub_resource type="SystemFont" id="bold"]
+font_names = PackedStringArray("Arial", "Helvetica", "Liberation Sans", "sans-serif")
+font_weight = 700
+
+[sub_resource type="SystemFont" id="plain"]
+font_names = PackedStringArray("Arial", "Helvetica", "Liberation Sans", "sans-serif")
+
+[sub_resource type="FontVariation" id="wide"]
+base_font = SubResource("bold")
+spacing_glyph = 5
+
+[sub_resource type="LabelSettings" id="title"]
+font = SubResource("heavy")
+font_size = 88
+font_color = Color(0.95, 0.2, 0.33, 1)
+outline_size = 14
+outline_color = Color(0.9, 0.05, 0.2, 0.12)
+shadow_size = 1
+shadow_color = Color(0.1, 0.55, 0.85, 0.55)
+shadow_offset = Vector2(-4, 1)
+
+[sub_resource type="LabelSettings" id="undertitle"]
+font = SubResource("bold")
+font_size = 27
+font_color = Color(1, 0.83, 0.36, 1)
+shadow_color = Color(0.8, 0.15, 0.1, 0.6)
+shadow_offset = Vector2(2, 1)
+
+[sub_resource type="LabelSettings" id="version"]
+font = SubResource("plain")
+font_size = 15
+font_color = Color(0.96, 0.95, 0.93, 1)
+
+[sub_resource type="LabelSettings" id="heading"]
+font = SubResource("wide")
+font_size = 15
+font_color = Color(0.96, 0.95, 0.93, 0.7)
+
+[sub_resource type="LabelSettings" id="entry"]
+font = SubResource("bold")
+font_size = 33
+shadow_color = Color(0, 0, 0, 0.6)
+shadow_size = 5
+shadow_offset = Vector2(1, 2)
+
+[sub_resource type="LabelSettings" id="note"]
+font = SubResource("plain")
+font_size = 14
+
+[sub_resource type="LabelSettings" id="credits_title"]
+font = SubResource("heavy")
+font_size = 72
+
+[sub_resource type="LabelSettings" id="credits_name"]
+font = SubResource("bold")
+font_size = 25
+
+[sub_resource type="Gradient" id="right_dark"]
+offsets = PackedFloat32Array(0, 0.35, 0.62, 1)
+colors = PackedColorArray(0, 0, 0, 0.45, 0, 0, 0, 0.08, 0, 0, 0, 0.1, 0, 0, 0, 0.72)
+
+[sub_resource type="GradientTexture2D" id="shade"]
+gradient = SubResource("right_dark")
+
+[sub_resource type="Gradient" id="edges"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="edge_shade"]
+gradient = SubResource("edges")
+fill_to = Vector2(0, 1)
+
+[sub_resource type="ShaderMaterial" id="pixels"]
+shader = ExtResource("9")
+
+[sub_resource type="ShaderMaterial" id="tape"]
+shader = ExtResource("7")
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Under" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Background" type="TextureRect" parent="."]
+modulate = Color(1.4, 1.4, 1.4, 1)
+editor_description = "Swap assets/ui/menu_background.png for any other picture. It always fills the screen."
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Shade" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("shade")
+expand_mode = 1
+
+[node name="Corner" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 54.0
+offset_top = -216.0
+offset_right = 554.0
+offset_bottom = -30.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Corner"]
+layout_mode = 0
+offset_right = 470.0
+offset_bottom = 108.0
+text = "SCARY GAME 3D"
+label_settings = SubResource("title")
+
+[node name="Undertitle" type="Label" parent="Corner"]
+layout_mode = 0
+offset_top = 102.0
+offset_right = 542.0
+offset_bottom = 136.0
+text = "The Lab"
+label_settings = SubResource("undertitle")
+horizontal_alignment = 2
+
+[node name="Version" type="Label" parent="Corner"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 164.0
+offset_right = 200.0
+offset_bottom = 186.0
+text = "v0.0.0"
+label_settings = SubResource("version")
+
+[node name="Heading" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -272.0
+offset_top = -160.0
+offset_right = -20.0
+offset_bottom = -130.0
+grow_horizontal = 0
+grow_vertical = 2
+uppercase = true
+label_settings = SubResource("heading")
+
+[node name="List" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -272.0
+offset_top = -118.0
+offset_right = -20.0
+offset_bottom = 200.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_constants/separation = 4
+
+[node name="Styles" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+
+[node name="Entry" type="Label" parent="Styles"]
+layout_mode = 0
+label_settings = SubResource("entry")
+
+[node name="Note" type="Label" parent="Styles"]
+layout_mode = 0
+label_settings = SubResource("note")
+
+[node name="Credits" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3")
+
+[node name="Dark" type="ColorRect" parent="Credits"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.01, 0.01, 0.015, 0.93)
+
+[node name="Window" type="Control" parent="Credits"]
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Roll" type="VBoxContainer" parent="Credits/Window"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Logos" type="HBoxContainer" parent="Credits/Window/Roll"]
+custom_minimum_size = Vector2(0, 170)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 70
+alignment = 1
+
+[node name="LogoA" type="TextureRect" parent="Credits/Window/Roll/Logos"]
+custom_minimum_size = Vector2(230, 150)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LogoB" type="TextureRect" parent="Credits/Window/Roll/Logos"]
+custom_minimum_size = Vector2(230, 150)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LogoC" type="TextureRect" parent="Credits/Window/Roll/Logos"]
+custom_minimum_size = Vector2(230, 150)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Edges" type="TextureRect" parent="Credits"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("edge_shade")
+expand_mode = 1
+
+[node name="Styles" type="Control" parent="Credits"]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+
+[node name="Title" type="Label" parent="Credits/Styles"]
+layout_mode = 0
+label_settings = SubResource("credits_title")
+
+[node name="Role" type="Label" parent="Credits/Styles"]
+layout_mode = 0
+label_settings = SubResource("heading")
+
+[node name="Name" type="Label" parent="Credits/Styles"]
+layout_mode = 0
+label_settings = SubResource("credits_name")
+
+[node name="Screen" type="SubViewport" parent="."]
+snap_2d_transforms_to_pixel = true
+disable_3d = true
+transparent_bg = true
+handle_input_locally = false
+canvas_item_default_texture_filter = 0
+gui_disable_input = true
+size = Vector2i(192, 108)
+render_target_update_mode = 4
+
+[node name="PauseMenu" type="Control" parent="Screen"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8")
+
+[node name="Pointer" type="Control" parent="Screen/PauseMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Settings" type="TextureRect" parent="."]
+visible = false
+texture_filter = 1
+material = SubResource("pixels")
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Tape" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Filter" type="ColorRect" parent="Tape"]
+material = SubResource("tape")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
