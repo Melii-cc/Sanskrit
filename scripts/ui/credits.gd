@@ -92,7 +92,9 @@ func _process(delta: float) -> void:
 		_score_left -= delta
 		_score.modulate.a = clampf(minf(_score_left, SCORE_TIME - _score_left) / FADE, 0.0, 1.0)
 		return
-	_score.visible = false
+	if _score.visible:
+		_score.visible = false
+		AchievementManager.unlock("beat_demo")  # Not when they are opened from the menu.
 	# The logos and what is below them come to rest in the middle.
 	var end := size.y * 0.5 - (_logos.position.y + _roll.size.y) * 0.5
 	if _roll.position.y > end:

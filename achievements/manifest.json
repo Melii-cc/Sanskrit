@@ -3,24 +3,24 @@
   "achievements": [
     {
       "id": "beat_demo",
-      "name": "The Way Down",
-      "description": "Reach the end of the demo.",
-      "icon": "",
-      "hidden": false
-    },
-    {
-      "id": "first_mask",
-      "name": "One of Them",
-      "description": "Put on a mask.",
-      "icon": "",
+      "name": "Die?",
+      "description": "Beat the game.",
+      "icon": "beat_demo.png",
       "hidden": false
     },
     {
       "id": "all_coins",
-      "name": "Loose Change",
-      "description": "Collect every coin.",
-      "icon": "",
-      "hidden": true
+      "name": "Greed",
+      "description": "Collect all coins.",
+      "icon": "all_coins.png",
+      "hidden": false
+    },
+    {
+      "id": "all_items",
+      "name": "Hoarder",
+      "description": "Collect every item in one run.",
+      "icon": "all_items.png",
+      "hidden": false
     }
   ]
 }

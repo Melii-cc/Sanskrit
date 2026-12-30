@@ -26,6 +26,7 @@ func interact(player: Player) -> void:
 	var left_behind := player.take_light(item)
 	if left_behind != Equipment.Item.NONE:
 		var pickup: Node3D = load(SCENES[left_behind]).instantiate()
+		pickup.name = RunSave.DROPPED
 		get_parent().add_child(pickup)
 		pickup.global_transform = global_transform
 	queue_free()

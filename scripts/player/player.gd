@@ -959,6 +959,7 @@ func _interact(delta: float) -> void:
 			_mount_ladder(_focus)
 		elif _focus is Interactable and _focus.can_interact(self):
 			_focus.interact(self)
+			_run.check_collected()
 		else:
 			_hud.dialog.press()
 	elif pistol.drawn:

@@ -10,12 +10,15 @@ const OLD_FILE := "user://run.save"  ## From before there were slots.
 const SECTION := "run"
 const SAVE_EVERY := 5.0
 const PICKUP_LAYER := 8
+const DROPPED := "Dropped"  ## Things that were not in the level at first must not get the name of one that was.
 
 static var slot := 1  ## The one that is being played.
 
 var _player: Player
 var _level: Node
 var _things: Array[NodePath] = []  ## Everything that can be used up or taken, as the level was built.
+var _coins: Array[NodePath] = []  ## Those of them that are coins,
+var _items: Array[NodePath] = []  ## and that are anything else to take along.
 var _place := Vector3.INF
 var _turn := 0.0
 var _timer := 0.0
@@ -77,8 +80,28 @@ func begin(player: Player) -> void:
 		return
 	for node: Node in _level.find_children("*", "Node3D", true, false):
 		if _is_thing(node):
-			_things.append(_level.get_path_to(node))
+			var path := _level.get_path_to(node)
+			_things.append(path)
+			if node is CoinPickup:
+				_coins.append(path)
+			elif not node is TextTrigger:
+				_items.append(path)
 	_load()
+	check_collected()
+
+
+## To be called whenever something has been picked up.
+func check_collected() -> void:
+	if _are_taken(_coins):
+		AchievementManager.unlock("all_coins")
+	if _are_taken(_items):
+		AchievementManager.unlock("all_items")
+
+
+func _are_taken(paths: Array[NodePath]) -> bool:
+	return not paths.is_empty() and paths.all(func(path: NodePath) -> bool:
+		var node := _level.get_node_or_null(path)
+		return not node or node.is_queued_for_deletion())
 
 
 func _is_thing(node: Node) -> bool:
@@ -179,6 +202,7 @@ func _load() -> void:
 	for thing: Array in file.get_value(SECTION, "dropped", []):
 		if ResourceLoader.exists(thing[0]):
 			var node: Node3D = load(thing[0]).instantiate()
+			node.name = DROPPED
 			_level.add_child(node)
 			node.global_transform = thing[1]
 	_player.restore(file.get_value(SECTION, "carried", {}), file.get_value(SECTION, "health", 0))
