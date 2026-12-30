@@ -13,6 +13,7 @@ const NUDGE := 12.0  ## Pixels that a chosen entry moves to the side.
 const DOT := 6.0  ## Size of a pixel in the settings, the same as in the game.
 
 static var starts_with_credits := false  ## After the ending.
+static var score := -1  ## Coins collected by then.
 
 var _entries: Array[Button] = []
 var _back := Callable()  ## What Esc does.
@@ -53,7 +54,8 @@ func _ready() -> void:
 		starts_with_credits = false
 		_list.modulate.a = 0.0
 		_title.modulate.a = 0.0
-		_credits.start(true)
+		_credits.start(true, score)
+		score = -1
 
 
 func _fit() -> void:

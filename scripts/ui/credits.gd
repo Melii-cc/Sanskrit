@@ -1,6 +1,6 @@
 class_name Credits
 extends Control
-## The credits roll by themselves. Esc ends them early.
+## The credits roll by themselves. Esc ends them early. After the ending, the score comes first.
 
 signal finished
 
@@ -10,12 +10,16 @@ const SPEED := 62.0  ## Pixels per second.
 const FADE := 0.9
 const HOLD := 3.5  ## Seconds that the logos stay in the middle.
 const PINK := Color(0.93, 0.2, 0.32)
+const YELLOW := Color(1.0, 0.86, 0.1)
+const SCORE_TIME := 4.0  ## Seconds that the score is shown, with its fading.
 const FAINT := Color(1.0, 1.0, 1.0, 0.5)
 const GOLD := Color(1.0, 0.83, 0.36)
 
 var is_running := false
 
 var _hold := 0.0
+var _score_left := 0.0
+var _score := Label.new()
 
 @onready var _roll: VBoxContainer = $Window/Roll
 @onready var _dark: ColorRect = $Dark
@@ -25,6 +29,14 @@ var _hold := 0.0
 func _ready() -> void:
 	visible = false
 	set_process(false)
+	_score.label_settings = ($Styles/Title as Label).label_settings
+	_score.modulate = YELLOW
+	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_score.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_score.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_score.visible = false
+	add_child(_score)
 	_add_lines([[TITLE, "Title", PINK, 90.0], [UNDERTITLE, "Name", GOLD, 34.0],
 			["Demo made by:", "Role", FAINT, 130.0], ["Melii", "Name", Color.WHITE, 40.0], ["", "Name", Color.WHITE, 90.0]], 0)
 	_add_lines([["Special thanks to", "Role", FAINT, 90.0], ["Marc", "Name", Color.WHITE, 40.0]], -1)
@@ -47,14 +59,18 @@ func _add_lines(lines: Array, at: int) -> void:
 			at += 1
 
 
-## Straight out of the dark if [param at_once].
-func start(at_once := false) -> void:
+## Straight out of the dark if [param at_once]. A [param score] below 0 isn't shown.
+func start(at_once := false, score := -1) -> void:
 	is_running = true
 	visible = true
 	modulate.a = 1.0 if at_once else 0.0
 	_dark.color.a = 1.0 if at_once else 0.93
 	_hold = 0.0
-	_roll.position.y = size.y * 0.72
+	_score.text = "Score: %d" % score
+	_score.visible = score >= 0
+	_score.modulate.a = 0.0
+	_score_left = SCORE_TIME if score >= 0 else 0.0
+	_roll.position.y = size.y * (1.0 if score >= 0 else 0.72)  # Nothing else next to the score.
 	create_tween().tween_property(self, "modulate:a", 1.0, FADE)
 	set_process(true)
 
@@ -72,6 +88,11 @@ func stop() -> void:
 
 
 func _process(delta: float) -> void:
+	if _score_left > 0.0:
+		_score_left -= delta
+		_score.modulate.a = clampf(minf(_score_left, SCORE_TIME - _score_left) / FADE, 0.0, 1.0)
+		return
+	_score.visible = false
 	# The logos and what is below them come to rest in the middle.
 	var end := size.y * 0.5 - (_logos.position.y + _roll.size.y) * 0.5
 	if _roll.position.y > end:
@@ -89,4 +110,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("ui_cancel"):
-		stop()
+		if _score_left > 0.0:
+			_score_left = minf(_score_left, FADE)  # On to the credits.
+		else:
+			stop()

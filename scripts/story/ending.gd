@@ -58,6 +58,7 @@ func begin(player: Player) -> void:
 		return
 	is_running = true
 	_from = global_transform.affine_inverse() * player.begin_ending()
+	MainMenu.score = player.coins
 	_camera.fov = FAR_FOV
 	_camera.transform = _from
 	_camera.make_current()
