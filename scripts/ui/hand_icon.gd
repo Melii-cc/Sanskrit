@@ -63,8 +63,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var before := floorf(_time * FRAMES_PER_SECOND)
 	_time += delta
-	queue_redraw()
+	if floorf(_time * FRAMES_PER_SECOND) != before:
+		queue_redraw()
 
 
 func _draw() -> void:

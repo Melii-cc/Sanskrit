@@ -56,6 +56,7 @@ const SHAKE_FADE := 2.2  ## Strength lost per second.
 
 const LOOK_FOV := 75.0
 const AIM_FOV := 52.0
+const GLIDE_LIMIT := 0.2  ## Metres. Anything further in a single step is a jump to another place.
 const HIDE_TURN := Vector2(0.55, 0.3)  ## How far the head can turn in a locker, in radians.
 const KEYHOLE_FOV := 50.0
 
@@ -110,6 +111,9 @@ var _door_grabbed := false  ## Pushing and pulling it with W and S.
 var _grab_distance := 0.0
 var _last_rung := 0
 var _planks: Planks  ## Being unscrewed.
+var _camera_place := Vector3.ZERO  ## Where the camera really is in the head.
+var _eye_before := Vector3.INF  ## Its place in the world one step ago,
+var _eye_now := Vector3.ZERO  ## and now.
 var _peek_door: Door
 var _peek_basis := Basis.IDENTITY
 var _peek_look := Vector2.ZERO
@@ -143,6 +147,7 @@ func _ready() -> void:
 	_ps2_filter.visible = true  # Hidden in the scene so that it does not cover the editor.
 	_dress_filter()
 	Settings.changed.connect(_dress_filter)
+	get_viewport().size_changed.connect(_dress_filter)
 	_hud.track_breathing(breathing)
 	_hud.smashed.connect(func() -> void: Sounds.make_noise(global_position, 1.0))
 	_hud.dialog.closed.connect(_stop_talking)
@@ -198,7 +203,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## The game moves in fixed steps, but the screen may be faster than that. So the camera glides from one
+## step to the next instead of standing still in some of the pictures.
+func _process(_delta: float) -> void:
+	if state in [State.LADDER, State.DEAD, State.ENDING]:
+		return  # On a ladder the hands would shiver on its rungs.
+	if _eye_before.distance_to(_eye_now) < GLIDE_LIMIT:
+		_camera.global_position = _eye_before.lerp(_eye_now, Engine.get_physics_interpolation_fraction())
+
+
 func _physics_process(delta: float) -> void:
+	_camera.position = _camera_place
+	_step(delta)
+	_camera_place = _camera.position
+	_eye_before = _eye_now
+	_eye_now = _camera.global_position
+
+
+func _step(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	_mercy = maxf(_mercy - delta, 0.0)

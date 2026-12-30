@@ -10,6 +10,8 @@ const FILE := "user://settings.cfg"
 const SECTION := "settings"
 const NAMES: Array[StringName] = [&"fullscreen", &"hide_blood", &"shadows", &"pixel_filter", &"pixel_strength", &"vision", &"plain_font",
 		&"volume", &"music", &"ambience", &"effects", &"microphone", &"speakers"]
+const WORLD_SCALES: Array[Vector2i] = [Vector2i(1, 3), Vector2i(1, 2), Vector2i(2, 3)]  ## See _world_scale().
+const LIGHT_GRID := 8  ## Godot leaves out lamps on the edges of pictures whose size isn't a multiple of this.
 const PIXEL_SIZES: Array[float] = [1.0, 2.0, 3.0, 13.0]  ## By strength, see ps2_filter.gdshader.
 const LEVELS: Array[int] = [40, 24, 16, 7]
 const BUSES := {&"volume": &"Master", &"music": &"Music", &"ambience": &"Ambience", &"effects": &"SFX"}
@@ -119,9 +121,25 @@ func _shade(light: Light3D) -> void:
 		light.remove_meta(HAD_SHADOW)
 
 
-## Sets up the filter over the world.
+## Each big pixel only has one colour, so the world doesn't have to be drawn in full size. This is the
+## smallest share of the screen's width and height that still fits the big pixels exactly.
+func _world_scale(screen: Vector2i, size: float) -> float:
+	if size > 0.0:
+		for part: Vector2i in WORLD_SCALES:
+			var grid := Vector2i(LIGHT_GRID, LIGHT_GRID) * part.y
+			if (screen * part.x) % grid == Vector2i.ZERO and int(size * 2.0) * part.x % part.y == 0:
+				return float(part.x) / part.y
+	return 1.0
+
+
+## Sets up the filter over the world. Has to be called again when the size of the window has changed.
 func dress_filter(filter: ShaderMaterial) -> void:
 	var size := PIXEL_SIZES[pixel_strength] if pixel_filter else 0.0
+	var world := get_tree().root
+	var share := _world_scale(world.size, size)
+	world.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if share < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	world.scaling_3d_scale = share
+	size *= share
 	filter.set_shader_parameter(&"pixel_size", size)
 	filter.set_shader_parameter(&"levels", LEVELS[pixel_strength] if pixel_filter else 0)
 	# Glass draws its dots on the same pixel grid as the filter.

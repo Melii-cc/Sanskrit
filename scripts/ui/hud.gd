@@ -25,6 +25,7 @@ var _backdrop_tween: Tween
 @onready var _death: DeathScreen = $Screen/Death
 @onready var _respawn: Button = $Respawn
 @onready var _breath: BreathBar = $Screen/BreathBar
+@onready var _mic: MicBar = $Screen/MicBar
 @onready var _crosshair: Control = $Screen/Crosshair
 @onready var _keyhole: Control = $Screen/Keyhole
 @onready var _icon: HandIcon = $Screen/HandIcon
@@ -143,8 +144,19 @@ func show_state(icon: HandIcon.Kind, text: String, crosshair: bool) -> void:
 	_crosshair.visible = crosshair and icon == HandIcon.Kind.NONE
 	_meter.visible = not dialog.has_box() and not menu.is_open
 	_keys.visible = not menu.is_open
+	_make_room(_keys, _mic.room(false))
+	_make_room(_corner, _mic.room(true))
+	_make_room(pickups, _mic.room(true))
 	# Messages about items stack up above whatever else is in the corner.
 	pickups.lift = _corner.lift + (9.0 if text else 0.0)
+
+
+## Moves something on the right edge out of the way of the microphone's bar.
+func _make_room(part: Control, room: float) -> void:
+	var right := -5.0 - room
+	if part.offset_right != right:
+		part.offset_left += right - part.offset_right
+		part.offset_right = right
 
 
 func show_ammo(shown: bool, loaded: int) -> void:
@@ -156,6 +168,7 @@ func show_ammo(shown: bool, loaded: int) -> void:
 ## Keeps the breathing bar in step with [param breathing] from now on.
 func track_breathing(breathing: Breathing) -> void:
 	_breath.breathing = breathing
+	_mic.breathing = breathing
 
 
 func show_keyhole(shown: bool) -> void:

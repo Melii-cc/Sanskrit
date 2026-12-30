@@ -9,14 +9,20 @@ const FULL := Color(0.95, 0.94, 0.9)
 const SPENT := Color(0.95, 0.94, 0.9, 0.16)
 const SHADOW := Color(0.0, 0.0, 0.0, 0.8)
 
-var loaded := 0
+var loaded := 0:
+	set(value):
+		if value != loaded:
+			loaded = value
+			queue_redraw()
 
 var _time := 0.0
 
 
 func _process(delta: float) -> void:
+	var before := floorf(_time * FRAMES_PER_SECOND)
 	_time += delta
-	queue_redraw()
+	if floorf(_time * FRAMES_PER_SECOND) != before:
+		queue_redraw()
 
 
 func _draw() -> void:

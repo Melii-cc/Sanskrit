@@ -20,6 +20,10 @@ const FLOOR_WORTH := 30.0  ## Floors with fewer tiles than this are less interes
 const FLOOR_MIN_AREA := 6.0  ## Square metres. Smaller surfaces are furniture, not floors.
 const FLOOR_GAP := 0.6  ## Height between surfaces that makes them different floors.
 const CEILING := 4.0  ## Whatever is no further than this above a tile makes it count as indoors.
+const DOOR_MATTERS := 7.0  ## Metres around a door whose tiles are looked at again once it is unlocked.
+const SLICE_SHARE := 0.2  ## Share of each frame's time for looking at the tiles,
+const SLICES := Vector2(1000.0, 4000.0)  ## in microseconds, at least and at most,
+const FIRST_SLICE := 6000.0  ## and while the level is starting.
 const FLOOR_REACH := 0.8  ## Points this far below a floor still count as being on it.
 
 var block_size := 2.0
@@ -43,6 +47,9 @@ var _heights := PackedFloat32Array()
 var _open := {}  ## Pairs of neighbouring tiles without a wall in between.
 var _stairs := {}  ## Place to the stairs there.
 var _known_locks: Array = []
+var _is_surveying := false
+var _survey_again := false  ## Something has changed in the meantime.
+var _slice_start := 0
 var _floor := 0  ## The one he is on,
 var _floor_time := 0.0  ## and for how long.
 
@@ -56,23 +63,70 @@ func _ready() -> void:
 ## Finds out which tiles can be reached from [param from], and which have a wall in between.
 ## Lays the tiles first if there are none yet. Unless this is [param urgent], nothing happens while the
 ## same doors are locked as last time.
+## It takes a while, so it is spread over many frames. Until it is done, everything stays as it was.
 func survey(walkable: Walkable, from: Vector3, urgent := false) -> void:
 	_walkable = walkable
+	if _is_surveying:
+		_survey_again = _survey_again or urgent or _known_locks != walkable.locks
+		return
+	if not urgent and not places.is_empty() and _known_locks == walkable.locks:
+		return  # Opening and closing doors doesn't change where he can get.
+	_is_surveying = true
+	_slice_start = Time.get_ticks_usec()
 	if places.is_empty():
 		_measure_level()
-		_make_tiles()
-	elif _known_locks == walkable.locks and not urgent:
-		return  # Opening and closing doors doesn't change where he can get.
+		if not await _make_tiles():
+			return
+	var is_outdated := _tiles_near_changed_doors()
 	_known_locks = walkable.locks
 	from = walkable.nearest(from)
+	var found := PackedByteArray()
+	found.resize(places.size())
 	for i in places.size():
-		reachable[i] = 1 if _is_inside(i, _spots[i]) and walkable.can_reach(from, _spots[i]) else 0
-	_open.clear()
+		found[i] = 1 if _is_inside(i, _spots[i]) and walkable.can_reach(from, _spots[i]) else 0
+		if _is_slice_over() and not await _next_slice():
+			return
 	for i in places.size():
-		if reachable[i]:
-			_find_open_sides(i)
+		if is_outdated[i]:
+			if not await _find_open_sides(i, is_outdated):
+				return
+	reachable = found
+	_is_surveying = false
 	is_known = true
 	surveyed.emit()
+	if _survey_again:
+		_survey_again = false
+		survey(walkable, from, true)
+
+
+func _is_slice_over() -> bool:
+	var slice := FIRST_SLICE
+	if is_known:
+		slice = clampf(get_process_delta_time() * 1000000.0 * SLICE_SHARE, SLICES.x, SLICES.y)
+	return Time.get_ticks_usec() - _slice_start > slice
+
+
+## Goes on in the next frame. Returns false if the level is gone by then.
+func _next_slice() -> bool:
+	await get_tree().process_frame  # Not the physics: a late frame has several of those.
+	_slice_start = Time.get_ticks_usec()
+	return is_inside_tree()
+
+
+## A door only makes a difference to the tiles around it. Without knowing better, that is all of them.
+func _tiles_near_changed_doors() -> PackedByteArray:
+	var doors := get_tree().get_nodes_in_group(&"doors")
+	var result := PackedByteArray()
+	result.resize(places.size())
+	if _known_locks.size() != _walkable.locks.size() or doors.size() != _known_locks.size():
+		result.fill(1)
+		return result
+	for i in doors.size():
+		if _known_locks[i] != _walkable.locks[i]:
+			for tile in places.size():
+				if _spots[tile].distance_to((doors[i] as Node3D).global_position) < DOOR_MATTERS:
+					result[tile] = 1
+	return result
 
 
 # --- Laying the tiles --------------------------------------------------------
@@ -119,7 +173,8 @@ func _measure_level() -> void:
 	rows = ceili(bounds.size.y / block_size - 0.01)
 
 
-func _make_tiles() -> void:
+## Returns false if the level is gone before it is done.
+func _make_tiles() -> bool:
 	for stairs: Stairs in get_tree().get_nodes_in_group(&"stairs"):
 		var level := -1 - _floor_at(stairs.global_position.y)
 		for x in columns:
@@ -140,10 +195,13 @@ func _make_tiles() -> void:
 							var middle := Vector3(part.get_center().x, 0.0, part.get_center().y)
 							_add_tile(place, part, stairs.height_at(middle))
 				_add_tile(Vector3i(x, level, y), rect, floors[level])
+				if _is_slice_over() and not await _next_slice():
+					return false
 	percent.resize(places.size())
 	percent.fill(FULL)
 	_hold.resize(places.size())
 	reachable.resize(places.size())
+	return true
 
 
 ## Adds a tile, unless there is nothing to walk on in it.
@@ -194,7 +252,8 @@ func _stairs_under(point: Vector3) -> bool:
 	return false
 
 
-func _find_open_sides(tile: int) -> void:
+## Returns false if the level is gone before it is done.
+func _find_open_sides(tile: int, is_outdated: PackedByteArray) -> bool:
 	var place := places[tile]
 	var levels: Array[int] = [place.y]
 	if place.y < 0:
@@ -205,12 +264,17 @@ func _find_open_sides(tile: int) -> void:
 		for x: int in [-1, 0, 1]:
 			for y: int in [-1, 0, 1]:
 				var other: int = _index.get(Vector3i(place.x + x, level, place.z + y), -1)
-				if other <= tile or not reachable[other]:
-					continue
+				if other < 0 or (other <= tile and is_outdated[other]):
+					continue  # That one has looked at both of them already.
 				var straight := _spots[tile].distance_to(_spots[other])
-				var way := Walkable.length(_walkable.path(_spots[tile], _spots[other]))
-				if way < straight * 1.5 + 1.0:
-					_open[Vector2i(tile, other)] = true
+				var pair := Vector2i(mini(tile, other), maxi(tile, other))
+				if _walkable.is_way_shorter(_spots[tile], _spots[other], straight * 1.5 + 1.0):
+					_open[pair] = true
+				else:
+					_open.erase(pair)
+				if _is_slice_over() and not await _next_slice():
+					return false
+	return true
 
 
 # --- Tiles -------------------------------------------------------------------
@@ -306,7 +370,7 @@ func tick(delta: float, enemy: Vector3) -> void:
 				_hold[i] = HOLD_TIME
 			1:
 				# He can't check what is behind a wall.
-				if _is_open_between(i, here_tile):
+				if reachable[i] and _is_open_between(i, here_tile):
 					percent[i] = minf(percent[i] + NEAR_GAIN * delta, FULL)
 			2:
 				pass

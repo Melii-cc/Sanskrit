@@ -4,6 +4,8 @@ extends Node3D
 ## A dense wood around the map. It is only there to be looked at: the wall that keeps the player in
 ## stands in front of it, and the fog ends it. High enough that nobody sees over it from a roof.
 
+const SQUARE := 10.0  ## Metres.
+
 @export var clearing := Rect2(-24.0, -19.0, 47.0, 37.0)  ## X and Z of what stays free.
 @export var garden := Rect2(-30.0, -30.0, 60.0, 60.0)  ## Where there is ground already.
 @export var depth := 17.0
@@ -32,7 +34,8 @@ func _ready() -> void:
 		x += gap
 	var model := tree.instantiate()
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		_plant(part.mesh, part.transform, spots)
+		for square: Array in _squares(spots):
+			_plant(part.mesh, part.transform, square)
 	model.free()
 	_spread_ground(area.grow(40.0))
 
@@ -53,7 +56,15 @@ func _spread_ground(area: Rect2) -> void:
 		add_child(piece)
 
 
-func _plant(mesh: Mesh, offset: Transform3D, spots: Array[Transform3D]) -> void:
+## Sorts the trees into squares, so that those out of sight are not drawn.
+func _squares(spots: Array[Transform3D]) -> Array:
+	var squares := {}
+	for spot in spots:
+		squares.get_or_add(Vector2i((Vector2(spot.origin.x, spot.origin.z) / SQUARE).floor()), []).append(spot)
+	return squares.values()
+
+
+func _plant(mesh: Mesh, offset: Transform3D, spots: Array) -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = mesh

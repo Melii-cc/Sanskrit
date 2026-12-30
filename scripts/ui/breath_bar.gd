@@ -1,8 +1,7 @@
 class_name BreathBar
 extends Control
-## The breathing bar at the bottom of the screen, with the microphone's loudness above it.
+## The breathing bar at the bottom of the screen. The microphone has one of its own, see mic_bar.gd.
 
-const MIC_HEIGHT := 3.0
 const BAR_TOP := 5.0
 const INK := Color(0.88, 0.85, 0.74)
 const BACK := Color(0.04, 0.03, 0.03, 0.9)
@@ -39,14 +38,3 @@ func _draw() -> void:
 	var x := roundf(inside.position.x + breathing.line * (inside.size.x - 2.0))
 	draw_rect(Rect2(x - 1.0, bar.position.y - 2.0, 4.0, bar.size.y + 4.0), Color.BLACK)
 	draw_rect(Rect2(x, bar.position.y - 2.0, 2.0, bar.size.y + 4.0), Color.WHITE)
-
-	if breathing.microphone.is_heard:
-		_draw_microphone(bar.size.x)
-
-
-func _draw_microphone(width: float) -> void:
-	draw_rect(Rect2(0.0, 0.0, width, MIC_HEIGHT), BACK)
-	var level := breathing.microphone.level
-	draw_rect(Rect2(0.0, 0.0, roundf(level * width), MIC_HEIGHT),
-			Palette.warning if level > Breathing.MIC_LIMIT else INK)
-	draw_rect(Rect2(roundf(width * Breathing.MIC_LIMIT), 0.0, 1.0, MIC_HEIGHT), RED)

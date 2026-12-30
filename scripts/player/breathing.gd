@@ -9,7 +9,7 @@ const SWEEP_MIN := 1.3  ## Seconds from one end to the other. A little different
 const SWEEP_MAX := 1.9
 const QUIET_BREATH := 0.03  ## Too quiet for a single bar on the sound meter, so nobody hears it.
 const LOUD_BREATH := 1.0  ## But a locker muffles it: stalker.gd only hears it from two tiles away.
-const MIC_LIMIT := 0.4  ## Microphone levels above this are heard in the game.
+const MIC_LIMIT := 0.55  ## Microphone levels above this are heard in the game.
 const MIC_GAP := 0.3
 
 var active := false

@@ -9,6 +9,10 @@ Nothing in it belongs to the test room, so that map can be deleted.
 2. Put `scenes/enemy/enemy_system.tscn` into the level, standing on the floor where he should start.
 3. Start the game and press the key left of 1 (`^` or `` ` ``) to see the tiles.
 
+4. Add an empty node with `scripts/world/thrift.gd` to the level. Rooms behind walls are then no longer drawn, and
+   furniture is joined into fewer pieces. It only affects the picture. Things made of small parts which should be
+   joined as well can be added to `JOINED` at the top of that file. Nothing in there may move by itself.
+
 The tiles are laid over every floor he can walk on. If there is a mistake, such as no floor under
 him, a warning shows up in Godot's debugger.
 
@@ -42,6 +46,10 @@ him, a warning shows up in Godot's debugger.
   around is fine. Walking, using anything or taking the mask off is not.
 - Whoever sits in a locker hears their heart when he is within 5 tiles, and faster within 2 (`scripts/player/heartbeat.gd`).
 - When he loses the player, he looks into the lockers right around the last place he saw them, whatever the percentages say.
+- If somebody in a locker breathes wrongly or is too loud while he is on the same tile, he goes to look into that locker.
+  From further away he only comes to search.
+- After a door is unlocked he looks at the tiles again, a little in each frame, which takes up to a second or so.
+- Nothing beyond the end of the fog is drawn. The distance is taken from the level's fog by itself.
 
 ## Settings
 
@@ -57,6 +65,8 @@ His speeds and eyesight are on the Stalker node. The rest are constants at the t
 
 | What | Where |
 | --- | --- |
+| How loud somebody in a locker may be: `MIC_LIMIT` | `scripts/player/breathing.gd` |
+| How the microphone is heard: `HEADROOM_DB`, `RANGE_DB` | `scripts/player/microphone.gd` |
 | Percentages: gain, fading, noise | `scripts/enemy/patrol_grid.gd` |
 | Hit: distance, `STRIKE_COOLDOWN`, `SLOW_TIME`, `SLOW_PACE` | `scripts/enemy/stalker.gd` |
 | Being stabbed: `STAB_TIME` (4 s, all in all) | `scripts/enemy/stalker.gd` |

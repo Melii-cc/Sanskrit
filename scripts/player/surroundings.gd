@@ -35,6 +35,7 @@ var _fog_color := Color.BLACK
 var _clear := 0.0  ## 0 is the fog outside, 1 the air inside.
 
 @onready var _body: CharacterBody3D = get_parent()
+@onready var _eyes: Array[Camera3D] = [$"../Head/Camera", $"../PeekCamera"]
 
 
 func _ready() -> void:
@@ -42,6 +43,7 @@ func _ready() -> void:
 	if _air and _air.fog_enabled:
 		_fog_end = _air.fog_depth_end
 		_fog_color = _air.fog_light_color
+		_set_fog(0.0)
 
 
 func _exit_tree() -> void:
@@ -54,6 +56,9 @@ func _set_fog(clear: float) -> void:
 		_air.fog_depth_end = _fog_end * lerpf(1.0, CLEARER, _clear)
 		_air.fog_light_color = _fog_color * lerpf(1.0, DARKER, _clear)
 		_air.background_color = _air.fog_light_color
+		# Whatever is behind that has the colour of the fog anyway.
+		for eye in _eyes:
+			eye.far = _air.fog_depth_end + 0.5
 
 
 func _physics_process(delta: float) -> void:

@@ -3,7 +3,7 @@ render_mode cull_disabled;
 // See-through surface made of a dot pattern, like old consoles did it. Real transparency is
 // drawn after the PS2 filter grabs the screen, so it would vanish; this doesn't.
 
-// Copied from the filter's pixel_size when the game starts (see player.gd).
+// Copied from the filter's pixel_size (see dress_filter() in settings.gd).
 global uniform float filter_pixel_size;
 
 uniform vec3 color : source_color = vec3(0.65, 0.8, 0.85);

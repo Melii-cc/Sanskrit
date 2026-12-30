@@ -146,7 +146,11 @@ func _plant(mesh: Mesh, inside: int, outside: int, least: float, most: float, ro
 		var at := _spot(garden.grow(border))
 		if not garden.grow(0.4).has_point(at):
 			spots.append(_stand(at, least, most * 1.25))
-	_spread(mesh, spots).visibility_range_end = 0.0
+	var squares := {}
+	for spot in spots:
+		squares.get_or_add(Vector2i((Vector2(spot.origin.x, spot.origin.z) / CHUNK).floor()), []).append(spot)
+	for square: Array in squares.values():
+		_spread(mesh, square)
 
 
 func _stand(at: Vector2, least: float, most: float) -> Transform3D:

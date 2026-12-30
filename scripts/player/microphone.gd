@@ -4,8 +4,8 @@ extends Node
 ## keeps nothing but the current loudness.
 
 const SILENCE_DB := -75.0  ## Below this nothing is connected, or it is muted.
-const HEADROOM_DB := 6.0  ## This much above the background noise still counts as quiet.
-const RANGE_DB := 30.0  ## From there it takes this much more to reach full loudness.
+const HEADROOM_DB := 9.0  ## This much above the background noise still counts as quiet.
+const RANGE_DB := 34.0  ## From there it takes this much more to reach full loudness.
 
 var level := 0.0  ## 0 is background noise, 1 is shouting.
 var is_heard := false  ## A working microphone has been found.

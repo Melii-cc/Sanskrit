@@ -195,12 +195,19 @@ func _process(_delta: float) -> void:
 
 
 func _learn_map() -> void:
-	var is_first := not _grid.is_known
-	_grid.survey(_walkable, global_position)
-	if is_first and state == State.PATROL:
+	if _grid.is_known:
+		if not path.is_empty():
+			_go_to(path[-1])
+		_grid.survey(_walkable, _footing())
+		return
+	await _grid.survey(_walkable, _footing())
+	if _grid.is_known and state == State.PATROL:
 		_go_to_tile(_grid.random_indoors())  # Nobody can know where he is at the start.
-	elif not path.is_empty():
-		_go_to(path[-1])
+
+
+## Where he stands. Halfway up a ladder there is no floor to start from.
+func _footing() -> Vector3:
+	return _ladder.bottom_point() if _ladder else global_position
 
 
 func _physics_process(delta: float) -> void:
@@ -212,12 +219,12 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_stare_wait = maxf(_stare_wait - delta, 0.0)
 	_prey_wait = maxf(_prey_wait - delta, 0.0)
-	_note_lockers()
 	_think += delta
 	var place := _grid.place_at(global_position)
 	if _think >= THINK_TIME or place != _place:
+		_note_lockers()
 		if place != _place and not _ladder and _grid.is_mistaken(global_position):
-			_grid.survey(_walkable, global_position, true)  # Obviously he can get here.
+			_grid.survey(_walkable, _footing(), true)  # Obviously he can get here.
 		_place = place
 		_grid.tick(_think, global_position)
 		_think = 0.0
@@ -710,7 +717,17 @@ func _hear(at: Vector3, loudness: float) -> void:
 	_grid.heard(at)
 	if state in [State.CHASE, State.STRIKE, State.STARE]:
 		return  # He is already looking at them.
+	var hideout := _player.hiding_place()
+	if state == State.CHECK_LOCKER and hideout and _locker == hideout:
+		return  # That is where he is going.
 	clue = at
+	# Right next to a locker, he can tell that the noise came out of it.
+	if hideout and level > IGNORED_LEVELS and blocks == 0 and at.distance_to(_player.global_position) < 0.5 \
+			and _walkable.can_reach(global_position, hideout.check_point()):
+		_locker = hideout
+		_resume = State.SEARCH
+		_enter(State.CHECK_LOCKER)
+		return
 	_enter(State.INVESTIGATE)
 
 

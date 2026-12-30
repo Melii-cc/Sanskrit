@@ -17,7 +17,7 @@ global uniform vec4 censored_head;
 uniform float censor_block : hint_range(0.1, 1.0) = 0.42;
 
 /** Half the width of a big pixel, in screen pixels. 0 turns pixelation off. */
-uniform float pixel_size : hint_range(0, 20, 1.0) = 2.0;
+uniform float pixel_size : hint_range(0, 20, 0.5) = 2.0;
 /** Number of brightness steps. 0 turns posterization off. */
 uniform int levels : hint_range(0, 100) = 20;
 /** x: power applied before posterizing. y: power applied after it. */

@@ -19,8 +19,8 @@ float blob(vec2 point, vec2 middle, vec2 size) {
 }
 
 void fragment() {
-	// In the same big pixels as the world behind it.
-	float dot_size = max(filter_pixel_size, 1.0);
+	// In the same big pixels as the world behind it, which can be drawn in a smaller size (see settings.gd).
+	float dot_size = max(filter_pixel_size * 2.0, 1.0);
 	vec2 at = (floor(FRAGCOORD.xy / dot_size) + 0.5) * dot_size * SCREEN_PIXEL_SIZE;
 	vec2 point = (at - 0.5) * vec2(aspect, 1.0) - sway;
 	// Nothing about it is quite even, and it never quite holds still.
