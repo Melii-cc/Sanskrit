@@ -1,12 +1,7 @@
-[gd_resource type="Resource" script_class="Dialog" format=3]
+[gd_resource type="Resource" script_class="Dialog" format=3 uid="uid://qd8j3idco02j"]
 
-[ext_resource type="Script" path="res://scripts/story/dialog.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/story/dialog_answer.gd" id="2"]
-
-[sub_resource type="Resource" id="back"]
-script = ExtResource("2")
-text = "Something else"
-goes_back = true
+[ext_resource type="Script" uid="uid://u2u1hbi2pofh" path="res://scripts/story/dialog.gd" id="1"]
+[ext_resource type="Script" uid="uid://cavh750elyuwg" path="res://scripts/story/dialog_answer.gd" id="2"]
 
 [sub_resource type="Resource" id="face"]
 script = ExtResource("1")
@@ -15,12 +10,22 @@ pages = Array[String](["They covered it so that nobody had to look at it.", "The
 asks_again = true
 voice = 0.75
 
+[sub_resource type="Resource" id="a_face"]
+script = ExtResource("2")
+text = "What about its face?"
+then = SubResource("face")
+
 [sub_resource type="Resource" id="food"]
 script = ExtResource("1")
 speaker = "Stranger"
 pages = Array[String](["Whoever is closest. It is lazy.", "That is why I like it when people visit."])
 asks_again = true
 voice = 0.75
+
+[sub_resource type="Resource" id="a_food"]
+script = ExtResource("2")
+text = "What does it eat?"
+then = SubResource("food")
 
 [sub_resource type="Resource" id="kill"]
 script = ExtResource("1")
@@ -29,6 +34,11 @@ pages = Array[String](["With that little pistol? No.", "It does not like loud no
 asks_again = true
 voice = 0.75
 
+[sub_resource type="Resource" id="a_kill"]
+script = ExtResource("2")
+text = "Can I kill it?"
+then = SubResource("kill")
+
 [sub_resource type="Resource" id="ladder"]
 script = ExtResource("1")
 speaker = "Stranger"
@@ -36,25 +46,15 @@ pages = Array[String](["It climbs. Badly. You can hear every rung.", "Do not be 
 asks_again = true
 voice = 0.75
 
-[sub_resource type="Resource" id="a_face"]
-script = ExtResource("2")
-text = "What about its face?"
-then = SubResource("face")
-
-[sub_resource type="Resource" id="a_food"]
-script = ExtResource("2")
-text = "What does it eat?"
-then = SubResource("food")
-
-[sub_resource type="Resource" id="a_kill"]
-script = ExtResource("2")
-text = "Can I kill it?"
-then = SubResource("kill")
-
 [sub_resource type="Resource" id="a_ladder"]
 script = ExtResource("2")
 text = "Can it climb?"
 then = SubResource("ladder")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("2")
+text = "Something else"
+goes_back = true
 
 [sub_resource type="Resource" id="what"]
 script = ExtResource("1")
@@ -64,12 +64,22 @@ answers = Array[ExtResource("2")]([SubResource("a_face"), SubResource("a_food"),
 again = "What else about it?"
 voice = 0.75
 
+[sub_resource type="Resource" id="a_what"]
+script = ExtResource("2")
+text = "What is it?"
+then = SubResource("what")
+
 [sub_resource type="Resource" id="hide"]
 script = ExtResource("1")
 speaker = "Stranger"
 pages = Array[String](["Lockers. But only if it did not see you get in.", "And breathe quietly."])
 asks_again = true
 voice = 0.75
+
+[sub_resource type="Resource" id="a_hide"]
+script = ExtResource("2")
+text = "Where can I hide?"
+then = SubResource("hide")
 
 [sub_resource type="Resource" id="keys"]
 script = ExtResource("1")
@@ -78,6 +88,11 @@ pages = Array[String](["Everything is locked with little pictures. Moon, eye, st
 asks_again = true
 voice = 0.75
 
+[sub_resource type="Resource" id="a_keys"]
+script = ExtResource("2")
+text = "Where are the keys?"
+then = SubResource("keys")
+
 [sub_resource type="Resource" id="upstairs"]
 script = ExtResource("1")
 speaker = "Stranger"
@@ -85,22 +100,17 @@ pages = Array[String](["First floor: bedrooms, and one room without any light. S
 asks_again = true
 voice = 0.75
 
+[sub_resource type="Resource" id="a_up"]
+script = ExtResource("2")
+text = "What is upstairs?"
+then = SubResource("upstairs")
+
 [sub_resource type="Resource" id="lab"]
 script = ExtResource("1")
 speaker = "Stranger"
 pages = Array[String](["Under us. The hole in the garden goes somewhere, but not far enough.", "There used to be a lift."])
 asks_again = true
 voice = 0.75
-
-[sub_resource type="Resource" id="a_keys"]
-script = ExtResource("2")
-text = "Where are the keys?"
-then = SubResource("keys")
-
-[sub_resource type="Resource" id="a_up"]
-script = ExtResource("2")
-text = "What is upstairs?"
-then = SubResource("upstairs")
 
 [sub_resource type="Resource" id="a_lab"]
 script = ExtResource("2")
@@ -115,24 +125,15 @@ answers = Array[ExtResource("2")]([SubResource("a_keys"), SubResource("a_up"), S
 again = "What else about the house?"
 voice = 0.75
 
+[sub_resource type="Resource" id="a_house"]
+script = ExtResource("2")
+text = "Tell me about the house."
+then = SubResource("house")
+
 [sub_resource type="Resource" id="hat"]
 script = ExtResource("1")
 speaker = "Stranger"
 pages = Array[String](["It was my father's. He stood here before me.", "You can have it when I am gone."])
-asks_again = true
-voice = 0.75
-
-[sub_resource type="Resource" id="why"]
-script = ExtResource("1")
-speaker = "Stranger"
-pages = Array[String](["Somebody has to tell people. Nobody ever listens, but somebody has to.", "Also, I do not have a key."])
-asks_again = true
-voice = 0.75
-
-[sub_resource type="Resource" id="come"]
-script = ExtResource("1")
-speaker = "Stranger"
-pages = Array[String](["Ha. No. I have seen what happens to the slower one.", "Of the two of us, that would be me."])
 asks_again = true
 voice = 0.75
 
@@ -141,10 +142,24 @@ script = ExtResource("2")
 text = "Nice hat."
 then = SubResource("hat")
 
+[sub_resource type="Resource" id="why"]
+script = ExtResource("1")
+speaker = "Stranger"
+pages = Array[String](["Somebody has to tell people. Nobody ever listens, but somebody has to.", "Also, I do not have a key."])
+asks_again = true
+voice = 0.75
+
 [sub_resource type="Resource" id="a_why"]
 script = ExtResource("2")
 text = "Why are you standing here?"
 then = SubResource("why")
+
+[sub_resource type="Resource" id="come"]
+script = ExtResource("1")
+speaker = "Stranger"
+pages = Array[String](["Ha. No. I have seen what happens to the slower one.", "Of the two of us, that would be me."])
+asks_again = true
+voice = 0.75
 
 [sub_resource type="Resource" id="a_come"]
 script = ExtResource("2")
@@ -159,32 +174,17 @@ answers = Array[ExtResource("2")]([SubResource("a_hat"), SubResource("a_why"), S
 again = "Anything else?"
 voice = 0.75
 
+[sub_resource type="Resource" id="a_who"]
+script = ExtResource("2")
+text = "Who are you?"
+then = SubResource("who")
+
 [sub_resource type="Resource" id="rude"]
 script = ExtResource("1")
 speaker = "Stranger"
 pages = Array[String](["Hm. They all say that."])
 asks_again = true
 voice = 0.75
-
-[sub_resource type="Resource" id="a_what"]
-script = ExtResource("2")
-text = "What is it?"
-then = SubResource("what")
-
-[sub_resource type="Resource" id="a_hide"]
-script = ExtResource("2")
-text = "Where can I hide?"
-then = SubResource("hide")
-
-[sub_resource type="Resource" id="a_house"]
-script = ExtResource("2")
-text = "Tell me about the house."
-then = SubResource("house")
-
-[sub_resource type="Resource" id="a_who"]
-script = ExtResource("2")
-text = "Who are you?"
-then = SubResource("who")
 
 [sub_resource type="Resource" id="a_rude"]
 script = ExtResource("2")
