@@ -1,0 +1,26 @@
+{
+  "game": "Sanskrit",
+  "achievements": [
+    {
+      "id": "beat_demo",
+      "name": "The Way Down",
+      "description": "Reach the end of the demo.",
+      "icon": "",
+      "hidden": false
+    },
+    {
+      "id": "first_mask",
+      "name": "One of Them",
+      "description": "Put on a mask.",
+      "icon": "",
+      "hidden": false
+    },
+    {
+      "id": "all_coins",
+      "name": "Loose Change",
+      "description": "Collect every coin.",
+      "icon": "",
+      "hidden": true
+    }
+  ]
+}

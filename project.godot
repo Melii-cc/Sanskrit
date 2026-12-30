@@ -25,6 +25,7 @@ driver/enable_input=true
 Settings="*res://scripts/settings.gd"
 Sounds="*res://scripts/sounds.gd"
 Stage="*res://scenes/ui/stage.tscn"
+AchievementManager="*res://scripts/achievement_manager.gd"
 
 [display]
 
