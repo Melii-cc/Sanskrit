@@ -412,9 +412,9 @@ common/physics_ticks_per_second=120
 
 [rendering]
 
-occlusion_culling/use_occlusion_culling=true
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+occlusion_culling/use_occlusion_culling=true
 lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=3
 lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=3
 lights_and_shadows/positional_shadow/atlas_quadrant_3_subdiv=3

@@ -2,23 +2,18 @@ extends Node
 ## Remembers achievements in a file that the game launcher reads. Autoload "AchievementManager".
 ## AchievementManager.unlock("beat_demo") can be called from anywhere, as often as you like.
 ##
-## achievements/manifest.json lists what there is to unlock. It is written by hand, for the launcher and the pop-up.
+## achievements/manifest.json lists what there is to unlock. It is written by hand and only read by the launcher.
 ## Its pictures lie next to it.
 ## achievements/progress.json lists what has been unlocked. It is written here.
 
 signal unlocked(achievement_id: String)
 
 const FOLDER := "achievements"
-const MANIFEST := "res://achievements/manifest.json"  ## The one inside of the game, wherever that is.
 const PROGRESS := "progress.json"
 const RESET_KEY := KEY_F9  ## Forgets all achievements. Only in debug builds.
 
 
-var _popup := AchievementPopup.new()
-
-
 func _ready() -> void:
-	add_child(_popup)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # The reset key works in the pause menu too.
 	set_process_unhandled_key_input(OS.is_debug_build())
 
@@ -37,7 +32,6 @@ func unlock(achievement_id: String) -> void:
 		return
 	list[achievement_id] = Time.get_datetime_string_from_system(true) + "Z"
 	if _write(progress):
-		_announce(achievement_id)
 		unlocked.emit(achievement_id)
 
 
@@ -56,15 +50,6 @@ func folder() -> String:
 	if OS.has_feature("editor"):
 		return ProjectSettings.globalize_path("res://").path_join(FOLDER)
 	return OS.get_executable_path().get_base_dir().path_join(FOLDER)
-
-
-func _announce(achievement_id: String) -> void:
-	var manifest := load(MANIFEST) as JSON
-	for entry: Dictionary in manifest.data["achievements"]:
-		if entry["id"] == achievement_id:
-			_popup.announce(entry["name"], load(MANIFEST.get_base_dir().path_join(entry["icon"])))
-			return
-	push_warning("%s is not in %s, so nothing pops up" % [achievement_id, MANIFEST])
 
 
 func _read() -> Dictionary:
